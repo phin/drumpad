@@ -7,17 +7,18 @@
 #include "AudioBoard.h"
 
 #include "buttons.h"
+#include "loop_store.h"
 #include "looper.h"
+#include "pads.h"
 #include "pins.h"
 #include "samples.h"
 #include "ui.h"
 
 constexpr uint16_t LONG_PRESS_MS = 600;
-constexpr char     LOOP_FILE[]   = "/loop.dat";
 
 // Bring-up aid: name every input event on serial. Pad hits are otherwise
 // silent, which makes "the wiring is dead" and "there is simply no log line"
-// impossible to tell apart. Logged from loop() rather than triggerPad() so
+// impossible to tell apart. Logged here rather than in triggerPad() so
 // retriggers coming out of the loop playhead don't spam the console.
 constexpr bool LOG_INPUT = true;
 
@@ -34,15 +35,12 @@ EncodedAudioStream decoder(&conv, &wav);
 File audio_file;
 StreamCopy copier(decoder, audio_file);
 
-Looper looper;
-
-constexpr int PAD_COUNT = 3;
+Looper    looper;
+LoopStore store("/loop.dat");
 
 // Also the LittleFS directory names: /kick, /snare, /hat.
-const char* const PAD_NAMES[PAD_COUNT] = {"kick", "snare", "hat"};
-const int         PAD_PINS[PAD_COUNT]  = {PIN_PAD1, PIN_PAD2, PIN_PAD3};
+const char* const PAD_NAMES[pads::COUNT] = {"kick", "snare", "hat"};
 
-Button pad_btns[PAD_COUNT];
 Button fs_primary;
 Button fs_stop;
 
@@ -65,72 +63,58 @@ void play(int pad) {
   copier.begin(decoder, audio_file);
 }
 
-void triggerPad(int pad, bool log_to_loop) {
+void triggerPad(int pad, bool log_to_loop, uint32_t now) {
   pad_hits_frame |= (1 << pad);
   last_pad = pad;
   play(pad);
-  if (log_to_loop) looper.onDrumHit((uint8_t)pad);
+  if (log_to_loop) looper.onDrumHit((uint8_t)pad, now);
 }
 
-void setup() {
-  Serial.begin(115200);
-  delay(50);
-  Serial.println("pedal: booting");
-
-  if (!LittleFS.begin()) {
-    // Most likely cause is a partition-table change moving the filesystem
-    // offset, which orphans whatever was flashed at the old one.
-    Serial.println("pedal: LittleFS mount FAILED — run: pio run -t uploadfs");
-    while (true) delay(1000);
-  }
-
-  samples::begin(PAD_NAMES, PAD_COUNT);
-
-  auto cfg = out.defaultConfig(TX_MODE);
-  cfg.copyFrom(info);
-  if (!out.begin(cfg)) {
-    Serial.println("pedal: codec init FAILED");
-    while (true) delay(1000);
-  }
-
-  // Mono in, stereo out. The decoder re-notifies this on every file, so the
-  // "from" side follows whatever is actually playing.
-  conv.begin(AudioInfo(44100, 1, 16), info.channels);
-
-  // Inputs are claimed here, after the codec: GPIO 21 is its PA enable and
-  // out.begin() takes it as OUTPUT HIGH. Reclaiming it as an input leaves the
-  // unused speaker amps statically enabled; pressing FS1 briefly mutes them.
-  for (int i = 0; i < PAD_COUNT; ++i) {
-    // Hits fire on the press edge; holding is a separate gesture that cycles
-    // the pad's sample bank.
-    pad_btns[i].begin(PAD_PINS[i], /*use_internal_pullup=*/true,
-                      PressMode::InstantLong, LONG_PRESS_MS);
-  }
-  // Two footswitches have to carry five functions, so the primary fires on the
-  // press edge (a punch-in must land under the foot) and still reports a hold.
-  fs_primary.begin(PIN_FS_PRIMARY, true, PressMode::InstantLong, LONG_PRESS_MS);
-  fs_stop.begin(PIN_FS_STOP, true, PressMode::ShortLong, LONG_PRESS_MS);
-
-  if (!looper.begin(30, 44100, 1)) {
-    Serial.println("pedal: looper begin FAILED (continuing without loop)");
-  }
-  looper.loadFrom(LOOP_FILE);  // comes back Stopped, or stays Empty
-
-  if (!ui::begin(setCodecVolume)) {
-    Serial.println("pedal: OLED init FAILED (continuing headless)");
-  }
-
-  Serial.println("pedal: ready");
+void logState() {
+  if (LOG_INPUT) Serial.printf("looper: %s\n", looper.stateName());
 }
 
-void loop() {
-  uint32_t now = millis();
+void handleFootswitches(uint32_t now) {
+  switch (fs_primary.poll(now)) {
+    case PressEvent::Short:
+      if (LOG_INPUT) Serial.println("fs1 tap");
+      looper.onPrimaryPress(now);
+      logState();
+      break;
+    case PressEvent::Long: {
+      if (LOG_INPUT) Serial.println("fs1 hold");
+      int dropped = looper.onUndo();
+      if (dropped < 0) Serial.println("looper: nothing to undo");
+      else Serial.printf("looper: undo dropped %d event(s), %u layer(s) left\n", dropped,
+                         (unsigned)looper.layerCount());
+      break;
+    }
+    case PressEvent::None: break;
+  }
 
-  for (int i = 0; i < PAD_COUNT; ++i) {
-    switch (pad_btns[i].poll(now)) {
+  switch (fs_stop.poll(now)) {
+    case PressEvent::Short:
+      if (LOG_INPUT) Serial.println("fs2 tap");
+      looper.onPlayStopPress(now);
+      logState();
+      break;
+    case PressEvent::Long:
+      if (LOG_INPUT) Serial.println("fs2 hold");
+      looper.onClearPress();
+      logState();
+      break;
+    case PressEvent::None: break;
+  }
+}
+
+void handlePads(uint32_t now) {
+  PressEvent events[pads::COUNT];
+  pads::poll(now, events);
+  for (int i = 0; i < pads::COUNT; ++i) {
+    switch (events[i]) {
       case PressEvent::Short:
         if (LOG_INPUT) Serial.printf("pad%d %s\n", i + 1, PAD_NAMES[i]);
-        triggerPad(i, /*log_to_loop=*/true);
+        triggerPad(i, /*log_to_loop=*/true, now);
         break;
       case PressEvent::Long:
         if (LOG_INPUT) Serial.printf("pad%d hold\n", i + 1);
@@ -146,37 +130,72 @@ void loop() {
         break;
     }
   }
+}
 
-  switch (fs_primary.poll(now)) {
-    case PressEvent::Short:
-      if (LOG_INPUT) Serial.println("fs1 tap");
-      looper.onPrimaryPress();
-      break;
-    case PressEvent::Long:
-      if (LOG_INPUT) Serial.println("fs1 hold");
-      looper.onUndo();
-      break;
-    case PressEvent::None: break;
+void setup() {
+  Serial.begin(115200);
+  delay(50);
+  Serial.println("pedal: booting");
+
+  if (!LittleFS.begin()) {
+    // Most likely cause is a partition-table change moving the filesystem
+    // offset, which orphans whatever was flashed at the old one.
+    Serial.println("pedal: LittleFS mount FAILED — run: pio run -t uploadfs");
+    while (true) delay(1000);
   }
 
-  switch (fs_stop.poll(now)) {
-    case PressEvent::Short:
-      if (LOG_INPUT) Serial.println("fs2 tap");
-      looper.onPlayStopPress();
-      break;
-    case PressEvent::Long:
-      if (LOG_INPUT) Serial.println("fs2 hold");
-      looper.onClearPress();
-      break;
-    case PressEvent::None: break;
+  samples::begin(PAD_NAMES, pads::COUNT);
+
+  auto cfg = out.defaultConfig(TX_MODE);
+  cfg.copyFrom(info);
+  // The driver would otherwise start the board's SD card over SPI on GPIO
+  // 13/14/15 — the pot, FS2 and the spare. There is no card.
+  cfg.sd_active = false;
+  if (!out.begin(cfg)) {
+    Serial.println("pedal: codec init FAILED");
+    while (true) delay(1000);
   }
+
+  // Mono in, stereo out. The decoder re-notifies this on every file, so the
+  // "from" side follows whatever is actually playing.
+  conv.begin(AudioInfo(44100, 1, 16), info.channels);
+
+  // Everything below claims pins after the codec: out.begin() sets GPIO 21 as
+  // its amp enable, and also sets the board's key pins (5, 18, 19, 23) and LED
+  // pin (22) to its own defaults, which we then take back.
+  if (!pads::begin(PressMode::InstantLong, LONG_PRESS_MS)) {
+    Serial.println("pedal: pads did not come up (footswitches still work)");
+  }
+  Serial.printf("pedal: pads from %s\n", pads::source());
+
+  // Two footswitches have to carry five functions, so the primary fires on the
+  // press edge (a punch-in must land under the foot) and still reports a hold.
+  fs_primary.begin(PIN_FS_PRIMARY, true, PressMode::InstantLong, LONG_PRESS_MS);
+  fs_stop.begin(PIN_FS_STOP, true, PressMode::ShortLong, LONG_PRESS_MS);
+
+  store.load(looper);  // comes back Stopped, or stays Empty
+
+  if (!ui::begin(setCodecVolume)) {
+    Serial.println("pedal: OLED init FAILED (continuing headless)");
+  }
+
+  Serial.println("pedal: ready");
+}
+
+void loop() {
+  uint32_t now = millis();
+
+  // Footswitches first, so a pad struck together with the punch-in lands on
+  // the loop's downbeat instead of just before the recording starts.
+  handleFootswitches(now);
+  handlePads(now);
 
   // Pull events whose timestamps came due this tick and retrigger drums.
   DrumEvent ev_buf[16];
   int n = looper.tick(now, ev_buf, 16);
   for (int i = 0; i < n; ++i) {
     uint8_t pad = ev_buf[i].pad;
-    if (pad < PAD_COUNT) triggerPad(pad, /*log_to_loop=*/false);
+    if (pad < pads::COUNT) triggerPad(pad, /*log_to_loop=*/false, now);
   }
 
   copier.copy();
@@ -184,7 +203,7 @@ void loop() {
   // Flush outside the state transition that dirtied it. A typical loop is a
   // few hundred bytes, so the write is short; a maxed-out 1024-event log is
   // 8 KB and will cost one audible hiccup.
-  if (looper.takeDirty()) looper.saveTo(LOOP_FILE);
+  if (looper.takeDirty()) store.save(looper);
 
   UiSnapshot snap;
   snap.state          = looper.state();

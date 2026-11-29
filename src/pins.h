@@ -1,8 +1,8 @@
 #pragma once
-#include <Arduino.h>
+#include <stdint.h>
 
-// Pin map v4 — taken from the board's own pinout card, not the schematic PDF.
-// Full rationale in docs/wiring.md.
+// Pin map v5. Full rationale in docs/wiring.md; the interactive drawing of every
+// connection is docs/wiring-map.html.
 //
 // Only two connectors are broken out:
 //   Main header:  GND 0 RST TXD RXD 3V3 3V3 / 21 22 19 23 18 5 GND
@@ -18,19 +18,33 @@
 //   S5 ON   routes IO15 to the JTAG header, away from SD CMD
 //   S2/S3 off disconnects the SD card, which is deliberate — 1-bit SDIO wants
 //   IO14 and IO15, and those are the footswitch and the spare.
+//
+// Onboard keys: per the schematic's KEYS block, IO19, IO23, IO18 and IO5 each
+// reach an onboard key (KEY3–KEY6) through a series resistor, with a capacitor
+// to GND on the key side. Pressing one pulls its pin low.
 
-// OLED on I2C1. The codec owns Wire/I2C0 at GPIO 32/33, which never leave the
-// module. Both pins below are free of onboard buttons and LEDs — that matters
-// for an output, since a button on the same net would short a driven-high line.
+// OLED on I2C1 (Wire1). The codec owns Wire/I2C0 at GPIO 32/33, which never
+// leave the module. IO5 also carries KEY6. I2C is open-drain, so pressing KEY6
+// cannot short anything, but the key's capacitor may slow the clock edges —
+// unverified. If the boot scan finds nothing at 0x3C, suspect that first.
 constexpr int     PIN_OLED_SDA = 22;
 constexpr int     PIN_OLED_SCL = 5;
 constexpr uint8_t OLED_ADDR    = 0x3C;
 
-// Drum pads. Each parallels an onboard key, so the pedal is playable on the
-// bare board with nothing wired. Press reads LOW.
+// Drum pads, buttons build (`pio run -e buttons`). Each parallels an onboard
+// key, so that build is playable on the bare board. Press reads LOW.
 constexpr int PIN_PAD1 = 19;  // KEY3 — also drives onboard LED5, free hit tick
 constexpr int PIN_PAD2 = 23;  // KEY4
 constexpr int PIN_PAD3 = 18;  // KEY5
+
+// Drum pads, guitar build (the default). Three FSRs on the guitar are read by a
+// PCF8575 over a 4-wire cable, on a bit-banged I2C bus of its own on the two
+// pins the button pads free up. Its own bus keeps the long, slow cable away
+// from the OLED's 400 kHz bus. Pressing KEY4 or KEY5 stalls this bus.
+constexpr int     PIN_GUITAR_SDA = 23;
+constexpr int     PIN_GUITAR_SCL = 18;
+constexpr uint8_t GUITAR_ADDR    = 0x20;  // PCF8575, A0–A2 to GND
+constexpr uint8_t GUITAR_PAD_BITS[3] = {0, 1, 2};  // P00 kick, P01 snare, P02 hat
 
 // Footswitches, internal pull-ups, press reads LOW.
 constexpr int PIN_FS_PRIMARY = 21;  // Amplifier ShutDown — claim after out.begin()

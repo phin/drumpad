@@ -7,9 +7,9 @@ namespace display {
 // two are transient and take over for a moment after the user acts.
 enum class Overlay : uint8_t { Position, Volume, Sample };
 
-// Attaches to the codec's I2C bus and starts the SSD1306. Call after the
-// codec's begin(), which owns bus init. Returns false if the panel does not
-// ACK — the pedal stays fully playable headless, so callers warn, not halt.
+// Starts Wire1 on IO22/IO5 and the SSD1306 on it. Call after the codec's
+// begin(). Returns false if the panel does not ACK — the pedal stays fully
+// playable headless, so callers warn, not halt.
 bool begin();
 
 void render(const UiSnapshot& s, Overlay overlay);

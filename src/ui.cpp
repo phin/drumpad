@@ -6,6 +6,7 @@
 #include "display.h"
 #include "pins.h"
 #include "statusled.h"
+#include "volume.h"
 
 namespace {
 
@@ -25,17 +26,6 @@ portMUX_TYPE     mux = portMUX_INITIALIZER_UNLOCKED;
 UiSnapshot       shared;
 ui::VolumeSink   sink    = nullptr;
 float            pot_ema = 0.0f;
-
-// Never hand the codec a true zero. The driver's volume-0 path can re-claim
-// GPIO 21 — the amp enable, which is also FS1's pin — as an output, and FS1
-// goes dead until the knob comes back up. A few percent is inaudibly quiet and
-// keeps that path unreachable. Raise the knob's floor rather than special-casing
-// it downstream, so the display and the codec never disagree.
-constexpr float VOL_FLOOR = 0.03f;
-
-float scaleVolume(int counts) {
-  return VOL_FLOOR + (counts / 4095.0f) * (1.0f - VOL_FLOOR);
-}
 
 float readPot() { return scaleVolume(analogRead(PIN_POT)); }
 
