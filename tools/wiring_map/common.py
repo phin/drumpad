@@ -46,7 +46,7 @@ def add_oled(v):
 
 
 def add_pot(v):
-    v.part("pot", "s2", "Volume pot. Its three legs go in a8, a9 (middle leg) and a10.", *parts.pot())
+    v.part("pot", "s2", "Volume pot, B10k (10 kΩ, linear taper). Its three legs go in a8, a9 (middle leg) and a10.", *parts.pot())
     v.wire("k-top", "s2", C["red"], up(hole("b", 8), gap(7), Y["rt"]),
            "b8 → top red rail. One outer leg of the pot to 3V3.", ends=[hole("b", 8), (gap(7), Y["rt"])])
     v.wire("k-wiper", "s2", C["s2"], lane(jtag_pin("MTCK"), 252, gap(9), into(gap(9), hole("b", 9))),
@@ -54,10 +54,10 @@ def add_pot(v):
            signal="pot")
     v.wire("k-bot", "s2", C["blue"], up(hole("b", 10), gap(10), Y["bt"]),
            "b10 → top blue rail. The other outer leg of the pot to GND.", ends=[hole("b", 10), (gap(10), Y["bt"])])
-    v.section("s2", "Stage 2 · Pot", "Needs DIP switch 4 ON. The middle leg is the one that matters; swapping the outer two only flips the knob's direction.", [
-        ("Pot outer leg", "a8 · jumper b8", "<b>top red rail</b>", ["pot", "k-top"]),
-        ("Pot middle leg", "a9 · jumper b9", "<b>IO13</b> · JTAG MTCK", ["pot", "k-wiper"]),
-        ("Pot other outer leg", "a10 · jumper b10", "<b>top blue rail</b>", ["pot", "k-bot"]),
+    v.section("s2", "Stage 2 · Pot", "A B10k pot: 10 kΩ, linear taper. Needs DIP switch 4 ON. The middle leg is the one that matters; swapping the outer two only flips the knob's direction.", [
+        ("B10k pot, outer leg", "a8 · jumper b8", "<b>top red rail</b>", ["pot", "k-top"]),
+        ("B10k pot, middle leg", "a9 · jumper b9", "<b>IO13</b> · JTAG MTCK", ["pot", "k-wiper"]),
+        ("B10k pot, other outer leg", "a10 · jumper b10", "<b>top blue rail</b>", ["pot", "k-bot"]),
     ])
 
 

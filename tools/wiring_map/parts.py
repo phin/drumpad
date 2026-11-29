@@ -9,6 +9,7 @@ from geometry import Y, gap, hole, xr
 from svg import LEAD, METAL, circle, leg_end, path, rect, text
 
 BANDS = {"220": ["#c4302a", "#c4302a", "#7a4a22"], "2k2": ["#c4302a", "#c4302a", "#c4302a"]}
+VALUES = {"220": "220 Ω", "2k2": "2.2 kΩ"}
 GOLD_BAND = "#c8a640"
 
 
@@ -38,7 +39,8 @@ def pot():
               leg_end(tx, ty), rect(lx - 3, cy + 14, 6, 9, rx=1, **METAL)]
     s += [circle(cx, cy, 19, fill="#2c3238", stroke="#596370", stroke_width=3, stroke_dasharray="2 2.2"),
           circle(cx, cy, 12, fill="#3a424b"),
-          f'<line x1="{cx}" y1="{cy}" x2="{cx}" y2="{cy - 13}" stroke="#e8ecef" stroke-width="2.4" stroke-linecap="round"/>']
+          f'<line x1="{cx}" y1="{cy}" x2="{cx}" y2="{cy - 13}" stroke="#e8ecef" stroke-width="2.4" stroke-linecap="round"/>',
+          text(cx - 16, cy + 30, "B10k", "t-val-mat", "end")]
     return "".join(s), legs
 
 
@@ -82,6 +84,7 @@ def resistor_along_b(row_a, row_b, value):
     s = [path(f"M{xa},{y} H{xb}", stroke=LEAD, stroke_width=2.2),
          rect(mid - 13, y - 6, 26, 12, rx=5, fill="#e3cfa2", stroke="#a88d55")]
     s += _bands(mid - 13, y - 6, True, value)
+    s.append(text(mid, y + 18, VALUES[value], "t-val"))  # under the body, between rows b and c
     legs = [(xa, y), (xb, y)]
     s += [leg_end(x, y) for x, y in legs]
     return "".join(s), legs
@@ -94,6 +97,7 @@ def pullup(row, value="2k2"):
     s = [path(f"M{hx},{hy} Q{rx},{hy} {rx},{hy - 10} V{Y['rt']}", fill="none", stroke=LEAD, stroke_width=2.2),
          rect(rx - 6, Y["rt"] + 6, 12, 26, rx=5, fill="#e3cfa2", stroke="#a88d55")]
     s += _bands(Y["rt"] + 6, rx - 6, False, value)
+    s.append(text(hx + 10, hy + 18, VALUES[value], "t-val", "start"))  # beside the leg in row b
     legs = [(hx, hy), (rx, Y["rt"])]
     s += [leg_end(x, y) for x, y in legs]
     return "".join(s), legs
