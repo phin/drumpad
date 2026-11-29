@@ -19,11 +19,11 @@ Stage 3 differs.
 | **`guitar`** — default | `pio run -t upload` | three FSRs on the guitar, read by a PCF8575 over a 4-wire cable |
 | **`buttons`** | `pio run -e buttons -t upload` | three tact switches on the breadboard, paralleling onboard KEY3/KEY4/KEY5 |
 
-**Guitar build parts:** OLED, 10k pot, LED + 220 Ω, two momentary footswitches,
+**Guitar build parts:** OLED, B10k pot (10 kΩ linear), LED + 220 Ω, two momentary footswitches,
 a PCF8575 module, 3 FSRs, 2 × 2.2 kΩ, a 4-conductor cable, a 1/4" output jack
 and a 3.5 mm stereo cable to cut.
 
-**Buttons build parts:** OLED, 10k pot, LED + 220 Ω, two momentary
+**Buttons build parts:** OLED, B10k pot (10 kΩ linear), LED + 220 Ω, two momentary
 footswitches, three 4-pin tact switches. Headphones are enough to hear it; the
 1/4" output works with either build.
 
