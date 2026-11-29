@@ -58,7 +58,8 @@ figcaption { color:var(--muted); font-size:13px; max-width:90ch }
 .t-silk-big { fill:#e8ecef; font:700 14px var(--display); letter-spacing:.04em }
 .t-can { fill:#3a4048; font:700 13px var(--display); letter-spacing:.04em }
 .t-can2 { fill:#5e6670; font:500 9px var(--mono) }
-.t-pin { font:600 8px var(--mono) }
+.t-pin { font:600 7px var(--mono) }
+.t-pin-s { font:600 5.6px var(--mono); letter-spacing:-.02em }
 .t-oled { fill:#2c4a6e; font:600 10px var(--mono); letter-spacing:.04em }
 .t-cap { fill:#e7ebee; font:700 11px var(--mono) }
 .t-padname { fill:#5b5f66; font:600 8.5px var(--mono); letter-spacing:.05em; text-transform:uppercase }
@@ -233,7 +234,7 @@ def _version(v, svg, first):
   <p class="blurb">{v.blurb}</p>
   <div class="chips" role="group" aria-label="Show one stage">{chips}</div>
   <figure>
-    <div class="mat"><svg class="map" viewBox="0 0 {v.width} {v.height}" role="img" aria-label="{escape(v.title)}: top view of every wire, from the ESP32 board down to the breadboard and beyond.">
+    <div class="mat"><svg class="map" viewBox="{v.x0} 0 {v.width} {v.height}" role="img" aria-label="{escape(v.title)}: top view of every wire, from the ESP32 board down to the breadboard and beyond.">
 {svg}
     </svg></div>
     <div class="info" aria-live="polite"><span class="hint">Tap or hover a wire to see both ends.</span></div>

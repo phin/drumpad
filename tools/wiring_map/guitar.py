@@ -8,7 +8,7 @@ stay put; the cable lands in the same rows from the other side.
 import common
 import parts
 from board import breadboard, esp32_board
-from geometry import Y, gap, hole, into, lane, main_pin, rail_bridge, xr
+from geometry import Y, exit_right, gap, hole, into, lane, main_pin, rail_bridge, xr
 from parts import FSR_TOP, P0_Y, p0_pin
 from svg import COLORS as C, Version
 
@@ -22,10 +22,10 @@ BUS_Y = 1018                       # FSR ground leads join here
 
 def add_guitar_link(v):
     sda, scl = hole("e", 18), hole("e", 23)
-    v.wire("b-sda", "s3", C["s3"], lane(main_pin("23"), 296, xr(18), into(xr(18), hole("a", 18))),
+    v.wire("b-sda", "s3", C["s3"], lane(main_pin("23"), 300, xr(18), into(xr(18), hole("a", 18)), exit_right(main_pin("23"))),
            "a18 → IO23 on the main header. Guitar bus data (SDA). This was pad 2's jumper.",
            ends=[hole("a", 18)], pin=main_pin("23"), signal="guitar_sda")
-    v.wire("b-scl", "s3", C["s3b"], lane(main_pin("18"), 284, xr(23), into(xr(23), hole("a", 23))),
+    v.wire("b-scl", "s3", C["s3b"], lane(main_pin("18"), 288, xr(23), into(xr(23), hole("a", 23)), exit_right(main_pin("18"))),
            "a23 → IO18 on the main header. Guitar bus clock (SCL). This was pad 3's jumper.",
            ends=[hole("a", 23)], pin=main_pin("18"), signal="guitar_scl")
     v.part("pu-sda", "s3", "2.2 kΩ pull-up from b18 to the top red rail. Keeps SDA high over the long cable.", *parts.pullup(18))
@@ -97,14 +97,14 @@ def add_guitar_unit(v):
 def add_output(v):
     v.part("plug", "out", "3.5 mm plug in the board's PHONES jack, on a cut-off cable.", parts.phones_plug())
     v.part("jack", "out", "¼″ output jack, to the amp. T is tip, S is sleeve.", parts.quarter_jack())
-    v.wire("o-tip", "out", C["tip"], "M846,100 C846,130 849,140 849,168",
+    v.wire("o-tip", "out", C["tip"], "M34,144 C34,158 -21,152 -21,168",
            "Tip conductor (left channel, usually white) → the jack's T lug.")
-    v.wire("o-sleeve", "out", C["braid"], "M852,100 C852,130 871,140 871,168",
+    v.wire("o-sleeve", "out", C["braid"], "M40,144 C40,158 1,152 1,168",
            "Sleeve (the bare shield) → the jack's S lug.")
-    v.wire("o-ring", "out", C["red"], "M840,100 C840,150 812,170 812,224",
+    v.wire("o-ring", "out", C["red"], "M46,144 C46,168 80,170 80,196",
            "Ring conductor (right channel, usually red): not connected. Tape the end.",
-           extra='<rect x="805" y="222" width="14" height="12" rx="3" fill="#2b2f33"/>'
-                 '<text x="818" y="252" class="t-sub" text-anchor="end">ring: tape off</text>')
+           extra='<rect x="73" y="194" width="14" height="12" rx="3" fill="#2b2f33"/>'
+                 '<text x="100" y="224" class="t-sub" text-anchor="end">ring: tape off</text>')
     v.section("out", "¼″ output", "Cut a 3.5 mm stereo cable, keep the plug end, and solder it to the ¼″ jack.", [
         ("3.5 mm plug", "board's PHONES jack", "cable to the ¼″ jack", ["plug"]),
         ("Tip conductor (usually white)", "cut cable end", "<b>T</b> lug of the ¼″ jack", ["o-tip", "jack"]),
@@ -117,7 +117,7 @@ def build():
     v = Version("guitar", "Guitar unit · FSRs", "FSR pads on the guitar",
                 "Three FSR pads on the guitar, read by a PCF8575 and joined to the pedal by a 4-wire cable, "
                 "plus the ¼″ output jack. The PCF8575 reads a pad as pressed or not, so there's no velocity.",
-                900, 1045, STAGES)
+                980, 1045, STAGES, x0=-80)
     common.add_power(v)
     common.add_oled(v)
     common.add_pot(v)

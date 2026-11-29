@@ -3,14 +3,14 @@
 import common
 import parts
 from board import breadboard, esp32_board
-from geometry import Y, down, gap, hole, into, jog, lane, main_pin, xr
+from geometry import Y, down, exit_right, gap, hole, into, jog, lane, main_pin, xr
 from svg import COLORS as C, Version
 
 STAGES = [("all", "Everything", None), ("base", "Board links", C["blue"]), ("s1", "1 · OLED", C["s1"]),
           ("s2", "2 · Pot", C["s2"]), ("s3", "3 · Pads", C["s3"]), ("s4", "4 · LED", C["s4"]),
           ("s5", "5 · Footswitches", C["s5"])]
 
-PADS = [(1, 13, "kick", "19", 316), (2, 18, "snare", "23", 296), (3, 23, "hat", "18", 284)]
+PADS = [(1, 13, "kick", "19", 316), (2, 18, "snare", "23", 300), (3, 23, "hat", "18", 288)]
 
 
 def add_pads(v):
@@ -19,7 +19,7 @@ def add_pads(v):
                *parts.tact_pad(n, row, name))
         target = hole("a", row)
         route = jog if n == 1 else lane
-        v.wire(f"d{n}-sig", "s3", C["s3"], route(main_pin(io), lane_y, xr(row), into(xr(row), target)),
+        v.wire(f"d{n}-sig", "s3", C["s3"], route(main_pin(io), lane_y, xr(row), into(xr(row), target), exit_right(main_pin(io))),
                f"a{row} → IO{io} on the main header. Pad {n} signal.", ends=[target], pin=main_pin(io),
                signal=f"pad{n}")
         v.wire(f"d{n}-gnd", "s3", C["blue"], down(hole("j", row), gap(row), Y["bb"]),

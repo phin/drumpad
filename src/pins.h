@@ -6,7 +6,7 @@
 //
 // Only two connectors are broken out:
 //   Main header:  GND 0 RST TXD RXD 3V3 3V3 / 21 22 19 23 18 5 GND
-//   JTAG header:  15 13 12 14   (MTDO MTCK MTDI MTMS)
+//   JTAG header:  15 13 12 14, printed as MTDO MTCK MTDI MTMS
 //
 // Nothing above GPIO 23 is reachable — 32/33 go to the codec, 34 to SD detect,
 // 35 to I2S DIN, 36 to KEY1, 39 to headphone detect, and 37/38 are not bonded

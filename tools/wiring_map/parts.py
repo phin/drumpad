@@ -24,17 +24,21 @@ def oled():
     return "".join(s), legs
 
 
+POT_C = (219, 270)   # knob centre, between the 3V3 riser and the IO13 riser
+
+
 def pot():
     """Panel pot lifted above the board, its three legs in a8 a9 a10."""
+    cx, cy = POT_C
     legs = [hole("a", r) for r in (8, 9, 10)]
     s = []
-    for lx, (tx, ty) in zip((189, 200, 211), legs):
-        s += [path(f"M{lx},304 C{lx},338 {tx},322 {tx},362 V{ty}", fill="none", stroke=LEAD,
-                   stroke_width=2.4, stroke_linecap="round"),
-              leg_end(tx, ty), rect(lx - 3, 298, 6, 9, rx=1, **METAL)]
-    s += [circle(200, 284, 19, fill="#2c3238", stroke="#596370", stroke_width=3, stroke_dasharray="2 2.2"),
-          circle(200, 284, 12, fill="#3a424b"),
-          '<line x1="200" y1="284" x2="200" y2="271" stroke="#e8ecef" stroke-width="2.4" stroke-linecap="round"/>']
+    for lx, (tx, ty) in zip((cx - 11, cx, cx + 11), legs):
+        s += [path(f"M{lx},{cy + 20} C{lx},{cy + 54} {tx},{cy + 38} {tx},{cy + 78} V{ty}", fill="none",
+                   stroke=LEAD, stroke_width=2.4, stroke_linecap="round"),
+              leg_end(tx, ty), rect(lx - 3, cy + 14, 6, 9, rx=1, **METAL)]
+    s += [circle(cx, cy, 19, fill="#2c3238", stroke="#596370", stroke_width=3, stroke_dasharray="2 2.2"),
+          circle(cx, cy, 12, fill="#3a424b"),
+          f'<line x1="{cx}" y1="{cy}" x2="{cx}" y2="{cy - 13}" stroke="#e8ecef" stroke-width="2.4" stroke-linecap="round"/>']
     return "".join(s), legs
 
 
@@ -175,23 +179,23 @@ def cable_jacket(x0, x1, y0, y1):
 # ---------------------------------------------------------------- output jack
 
 def phones_plug():
-    """3.5 mm TRS plug in the board's PHONES jack, cable leading off to the right."""
-    return "".join([rect(782, 58, 20, 8, rx=2, fill="#c4cad1", stroke="#7a838d"),
-                    rect(801, 53, 26, 18, rx=4, fill="#2a2f35", stroke="#121518"),
-                    path("M827,62 H836 Q846,62 846,72 V96", fill="none", stroke="#2a2f35", stroke_width=9,
+    """3.5 mm TRS plug in the board's PHONES jack (left edge), cable leading off to the left."""
+    return "".join([rect(98, 106, 20, 8, rx=2, fill="#c4cad1", stroke="#7a838d"),
+                    rect(72, 101, 26, 18, rx=4, fill="#2a2f35", stroke="#121518"),
+                    path("M72,110 H50 Q40,110 40,120 V140", fill="none", stroke="#2a2f35", stroke_width=9,
                          stroke_linecap="round"),
-                    text(814, 46, "3.5 mm plug", "t-sub", "middle")])
+                    text(85, 94, "3.5 mm plug", "t-sub", "middle")])
 
 
-JACK_C = (860, 214)                             # centre of the ¼" jack
+JACK_C = (-10, 214)                             # centre of the ¼" jack, left of the board
 
 
 def quarter_jack():
     cx, cy = JACK_C
     hexagon = " ".join(f"{cx + 24 * math.cos(math.radians(a + 30)):.1f},{cy + 24 * math.sin(math.radians(a + 30)):.1f}"
                        for a in range(0, 360, 60))
-    s = [rect(843, 168, 12, 26, rx=2, **METAL), rect(865, 168, 12, 26, rx=2, **METAL),
-         text(849, 162, "T", "t-lug"), text(871, 162, "S", "t-lug"),
+    s = [rect(cx - 17, 168, 12, 26, rx=2, **METAL), rect(cx + 5, 168, 12, 26, rx=2, **METAL),
+         text(cx - 21, 186, "T", "t-lug", "end"), text(cx + 21, 186, "S", "t-lug", "start"),
          f'<polygon points="{hexagon}" fill="#aab2bb" stroke="#717a84" stroke-width="1.5"/>',
          circle(cx, cy, 14, fill="#3b424b", stroke="#22272d"), circle(cx, cy, 6, fill="#1d2126"),
          text(cx, cy + 44, "¼″ OUT", "t-lbl"), text(cx, cy + 60, "to the amp", "t-sub")]
