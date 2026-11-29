@@ -1,0 +1,10 @@
+.pio
+__pycache__/
+.DS_Store
+.claude/settings.local.json
+.env*
+
+# Third-party drum samples stay local until their licence is confirmed.
+sounds/
+data/*.wav
+data/**/*.wav

@@ -1,0 +1,21 @@
+# Partition table for the drum + looper pedal. 4 MB flash (ESP32-D0WD-V3).
+#
+# Replaces the stock huge_app.csv, which hands 3 MB to the app and 896 KB to
+# the filesystem. The firmware is ~745 KB, so most of that app partition was
+# dead space. This rebalance leaves ~2x headroom on the app and gives the rest
+# to samples.
+#
+#   app0    1.5 MB   (was 3 MB)    — ~47% used at 745 KB
+#   spiffs  2.37 MB  (was 896 KB)  — LittleFS: samples + saved loops
+#
+# No OTA slot: app0 is the only app partition, same as huge_app.csv.
+#
+# Changing this table moves the filesystem offset, so the old contents are
+# orphaned. Run `pio run -t uploadfs` after flashing or LittleFS.begin() fails.
+#
+# Name,     Type, SubType,  Offset,   Size,     Flags
+nvs,        data, nvs,      0x9000,   0x5000,
+otadata,    data, ota,      0xE000,   0x2000,
+app0,       app,  ota_0,    0x10000,  0x180000,
+spiffs,     data, spiffs,   0x190000, 0x260000,
+coredump,   data, coredump, 0x3F0000, 0x10000,

@@ -1,0 +1,24 @@
+#pragma once
+#include <Arduino.h>
+#include "looper.h"
+
+// Snapshot handed from the audio core to the UI core once per loop().
+// Everything the OLED and the status LED need, and nothing that would make the
+// UI task reach back into the looper while the audio core is mutating it.
+struct UiSnapshot {
+  LoopState state       = LoopState::Empty;
+  uint32_t  length_ms   = 0;
+  uint32_t  position_ms = 0;
+  uint8_t   layers      = 0;
+  bool      muted       = false;
+  uint8_t   pad_hits    = 0;     // bitmask; bit N set = pad N struck since last frame
+  float     volume      = 0.0f;  // 0..1
+
+  // Sample bank of the most recently struck pad. sample_name points into
+  // samples.cpp's static storage, which outlives every frame — never freed,
+  // so the snapshot can carry the pointer instead of copying the string.
+  const char* sample_name    = nullptr;
+  uint8_t     sample_index   = 0;
+  uint8_t     sample_count   = 0;
+  bool        sample_changed = false;  // accumulates like pad_hits
+};
