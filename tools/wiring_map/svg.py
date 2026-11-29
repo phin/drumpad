@@ -2,6 +2,8 @@
 
 from html import escape
 
+from geometry import gpio
+
 COLORS = {
     "red": "#d63b33",      # 3V3
     "blue": "#2c66cc",     # GND
@@ -59,19 +61,28 @@ class Version:
         self.info = {}
         self.sections = []              # (stage, title, note, rows)
         self.notes = []                 # (title, html)
+        self.holes = {}                 # id → breadboard holes its ends or legs sit in
+        self.header_pins = {}           # wire id → header pin it lands on
+        self.pins = {}                  # function → GPIO, read off that header pin
         self._parts, self._wires, self._top = [], [], []
 
-    def part(self, id_, stage, info, body, top=False):
+    def part(self, id_, stage, info, body, legs=(), top=False):
         self.info[id_] = info
+        self.holes[id_] = list(legs)
         g = (f'<g class="part" data-stage="{stage}" data-id="{id_}" tabindex="0" '
              f'role="button" aria-label="{escape(info)}">{body}</g>')
         (self._top if top else self._parts).append(g)
 
-    def wire(self, id_, stage, color, d, info, ends=(), pin=None, extra=""):
+    def wire(self, id_, stage, color, d, info, ends=(), pin=None, extra="", signal=None):
+        """`signal` names the function this wire carries; its GPIO comes from `pin`."""
         self.info[id_] = info
+        self.holes[id_] = list(ends)
+        if signal:
+            self.pins[signal] = gpio(pin)
         heads = "".join(pin_head(x, y, color) for x, y in ends)
         ring = ""
         if pin:
+            self.header_pins[id_] = pin
             px, py = pin
             ring = rect(px - 12, py - 12, 24, 24, rx=4, fill="none", stroke=color,
                         stroke_width=2.4, class_="ring")

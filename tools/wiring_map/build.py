@@ -13,8 +13,17 @@ from page import render
 OUT = pathlib.Path(__file__).resolve().parents[2] / "docs" / "wiring-map.html"
 
 
+def versions():
+    """Built versions in tab order. The page opens on the first one."""
+    return [guitar.build(), buttons.build()]
+
+
+def html():
+    return render(versions())
+
+
 def main():
-    OUT.write_text(render([buttons.build(), guitar.build()]), encoding="utf-8")
+    OUT.write_text(html(), encoding="utf-8")
     print(f"wrote {OUT.relative_to(OUT.parents[1])}")
 
 

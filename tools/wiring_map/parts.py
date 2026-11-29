@@ -1,4 +1,7 @@
-"""Drawings of the components. Each function returns the SVG body of one part."""
+"""Drawings of the components. Each function returns the SVG body of one part.
+
+Parts that plug into the breadboard return `(body, legs)`, legs being the holes they occupy.
+"""
 
 import math
 
@@ -11,37 +14,39 @@ GOLD_BAND = "#c8a640"
 
 def oled():
     """Pins in a1–a4; the module overhangs rows 1–5, so it's drawn see-through."""
+    legs = [hole("a", r) for r in range(1, 5)]
     s = [rect(57, 400, 104, 306, rx=5, fill="#1f3550", fill_opacity=".14", stroke="#2c4a6e",
               stroke_width=1.5, stroke_dasharray="5 4"),
          rect(66, 444, 86, 246, rx=2, fill="#0b1522", fill_opacity=".12")]
-    s += [rect(x - 4, y - 4, 8, 8, rx=1, fill="#d8b45a", stroke="#8a6d27") for x, y in (hole("a", r) for r in range(1, 5))]
+    s += [rect(x - 4, y - 4, 8, 8, rx=1, fill="#d8b45a", stroke="#8a6d27") for x, y in legs]
     s.append('<text x="109" y="566" class="t-oled" text-anchor="middle" '
              'transform="rotate(-90 109 566)">OLED · sits over rows 1–5</text>')
-    return "".join(s)
+    return "".join(s), legs
 
 
 def pot():
     """Panel pot lifted above the board, its three legs in a8 a9 a10."""
+    legs = [hole("a", r) for r in (8, 9, 10)]
     s = []
-    for lx, r in [(189, 8), (200, 9), (211, 10)]:
-        tx, ty = hole("a", r)
+    for lx, (tx, ty) in zip((189, 200, 211), legs):
         s += [path(f"M{lx},304 C{lx},338 {tx},322 {tx},362 V{ty}", fill="none", stroke=LEAD,
                    stroke_width=2.4, stroke_linecap="round"),
               leg_end(tx, ty), rect(lx - 3, 298, 6, 9, rx=1, **METAL)]
     s += [circle(200, 284, 19, fill="#2c3238", stroke="#596370", stroke_width=3, stroke_dasharray="2 2.2"),
           circle(200, 284, 12, fill="#3a424b"),
           '<line x1="200" y1="284" x2="200" y2="271" stroke="#e8ecef" stroke-width="2.4" stroke-linecap="round"/>']
-    return "".join(s)
+    return "".join(s), legs
 
 
 def tact_pad(n, row, name):
     """4-leg tact switch straddling the trench, legs in e/f of `row` and `row + 2`."""
     cx, cy = xr(row) + 22, (Y["e"] + Y["f"]) // 2
-    s = [rect(x - 3, y - 4, 6, 8, rx=1, **METAL) for x in (xr(row), xr(row + 2)) for y in (Y["e"], Y["f"])]
+    legs = [hole(col, r) for r in (row, row + 2) for col in "ef"]
+    s = [rect(x - 3, y - 4, 6, 8, rx=1, **METAL) for x, y in legs]
     s += [rect(cx - 20, cy - 20, 40, 40, rx=4, fill="#30363d", stroke="#1d2126"),
           circle(cx, cy, 11.5, fill="#4b545e", stroke="#1d2126"),
           text(cx, cy + 4, str(n), "t-cap"), text(cx, Y["f"] + 15, name, "t-padname")]
-    return "".join(s)
+    return "".join(s), legs
 
 
 def led():
@@ -51,8 +56,9 @@ def led():
          path("M647,287.8 A14,14 0 1,1 647,302.2 Z", fill="#e2483f", stroke="#9e2a24", stroke_width=1.5),
          '<ellipse cx="664" cy="290" rx="4" ry="3" fill="#ffffff" fill-opacity=".45"/>',
          text(634, 318, "−", "t-led"), text(684, 318, "+", "t-led")]
-    s += [leg_end(*hole("a", r)) for r in (27, 28)]
-    return "".join(s)
+    legs = [hole("a", r) for r in (27, 28)]
+    s += [leg_end(x, y) for x, y in legs]
+    return "".join(s), legs
 
 
 def _bands(along, across, horizontal, value):
@@ -72,8 +78,9 @@ def resistor_along_b(row_a, row_b, value):
     s = [path(f"M{xa},{y} H{xb}", stroke=LEAD, stroke_width=2.2),
          rect(mid - 13, y - 6, 26, 12, rx=5, fill="#e3cfa2", stroke="#a88d55")]
     s += _bands(mid - 13, y - 6, True, value)
-    s += [leg_end(xa, y), leg_end(xb, y)]
-    return "".join(s)
+    legs = [(xa, y), (xb, y)]
+    s += [leg_end(x, y) for x, y in legs]
+    return "".join(s), legs
 
 
 def pullup(row, value="2k2"):
@@ -81,10 +88,11 @@ def pullup(row, value="2k2"):
     hx, hy = hole("b", row)
     rx = gap(row - 1)
     s = [path(f"M{hx},{hy} Q{rx},{hy} {rx},{hy - 10} V{Y['rt']}", fill="none", stroke=LEAD, stroke_width=2.2),
-         rect(rx - 6, Y["bt"] - 12, 12, 30, rx=5, fill="#e3cfa2", stroke="#a88d55")]
-    s += _bands(Y["bt"] - 12, rx - 6, False, value)
-    s += [leg_end(hx, hy), leg_end(rx, Y["rt"])]
-    return "".join(s)
+         rect(rx - 6, Y["rt"] + 6, 12, 26, rx=5, fill="#e3cfa2", stroke="#a88d55")]
+    s += _bands(Y["rt"] + 6, rx - 6, False, value)
+    legs = [(hx, hy), (rx, Y["rt"])]
+    s += [leg_end(x, y) for x, y in legs]
+    return "".join(s), legs
 
 
 def footswitch(cx, cy, a_x, b_x, name, sub):

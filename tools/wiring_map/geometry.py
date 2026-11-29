@@ -10,7 +10,7 @@ X1 = 76         # x of row 1
 BB0 = 340       # breadboard top edge
 
 Y = {
-    "rt": BB0 + 17, "bt": BB0 + 35,                    # top rails: red +, blue −
+    "bt": BB0 + 17, "rt": BB0 + 35,                    # top rails from the edge in: blue −, red +
     "a": BB0 + 72, "b": BB0 + 94, "c": BB0 + 116, "d": BB0 + 138, "e": BB0 + 160,
     "f": BB0 + 208, "g": BB0 + 230, "h": BB0 + 252, "i": BB0 + 274, "j": BB0 + 296,
     "bb": BB0 + 333, "rb": BB0 + 351,                  # bottom rails: blue −, red +
@@ -53,6 +53,20 @@ def jtag_pin(label):
 
 
 V3_PIN = (MAIN_X0 + PIN_PITCH * 6, MAIN_TOP_Y)    # the 3V3 pin that is wired
+
+HEADER_PINS = {
+    **{(MAIN_X0 + PIN_PITCH * i, MAIN_TOP_Y): label for i, label in enumerate(MAIN_TOP)},
+    **{main_pin(label): label for label in MAIN_BOTTOM},
+    **{jtag_pin(label): label for label in JTAG},
+}
+
+
+def gpio(pin):
+    """GPIO number of the header pin drawn at `pin`, read off its printed label."""
+    label = HEADER_PINS.get(pin, "")
+    if not label.isdigit():
+        raise ValueError(f"no GPIO header pin at {pin}")
+    return int(label)
 
 
 # ---------------------------------------------------------------- paths
