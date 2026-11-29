@@ -1,5 +1,6 @@
 #include "display.h"
 
+#include <Arduino.h>
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
 #include <Wire.h>
@@ -11,7 +12,9 @@ namespace {
 constexpr int W = 128;
 constexpr int H = 32;
 
-Adafruit_SSD1306 oled(W, H, &Wire1, /*rst_pin=*/-1);
+// 400 kHz both during and after each transfer. The library's default restores
+// 100 kHz after every frame, which re-clocks the bus twice per frame for nothing.
+Adafruit_SSD1306 oled(W, H, &Wire1, /*rst_pin=*/-1, /*clkDuring=*/400000, /*clkAfter=*/400000);
 bool ready = false;
 
 // Adafruit_SSD1306 2.5.x does not probe the bus: its I2C path in begin() only

@@ -1,5 +1,6 @@
 #pragma once
-#include <Arduino.h>
+#include <stdint.h>
+
 #include "looper.h"
 
 // Snapshot handed from the audio core to the UI core once per loop().

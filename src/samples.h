@@ -2,12 +2,14 @@
 #include <Arduino.h>
 #include <FS.h>
 
+#include "sample_names.h"
+
 // Sample banks. Each pad owns an ordered list of candidate WAVs; the active
 // one is what the pad plays.
 //
 // Discovery per pad, in order:
 //   1. /<pad>.wav      — the built-in, always slot 0
-//   2. /<pad>/*.wav    — however many extras you add
+//   2. /<pad>/*.wav    — however many extras you add, sorted by name
 //
 // Everything lives on LittleFS. There is no SD card: 1-bit SDIO needs GPIO 14
 // and 15, and those are the second footswitch and the spare. It costs little —
@@ -18,11 +20,6 @@
 //   data/snare.wav          ->  /snare.wav            (slot 0)
 //   data/snare/rimshot.wav  ->  /snare/rimshot.wav    (slot 1, alphabetical)
 namespace samples {
-
-constexpr int MAX_PADS    = 4;
-constexpr int MAX_PER_PAD = 12;
-constexpr int MAX_PATH    = 64;
-constexpr int MAX_NAME    = 20;
 
 // Scans the banks. Call after LittleFS.begin().
 void begin(const char* const* pad_names, int pad_count);

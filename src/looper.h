@@ -1,5 +1,6 @@
 #pragma once
-#include <Arduino.h>
+#include <stddef.h>
+#include <stdint.h>
 
 enum class LoopState : uint8_t {
   Empty,
@@ -10,70 +11,79 @@ enum class LoopState : uint8_t {
 };
 
 struct DrumEvent {
+  // Offset from the top of the loop, in (0, length]. The downbeat is stored as
+  // `length` rather than 0, so it falls inside the (previous, now] window that
+  // closes each pass instead of slipping between two windows.
   uint32_t t_ms;
   uint8_t  pad;
   uint8_t  layer;  // 0 = first-pass recording, 1+ = successive overdub passes
 };
 
+enum class LoadResult : uint8_t {
+  Ok,
+  Truncated,   // shorter than its header claims, or not even a header
+  BadHeader,   // wrong magic, zero length, or an impossible event count
+  BadEvent,    // an event outside the loop or on a layer that doesn't exist
+};
+
+// Event-log looper. Pure logic: time comes in as arguments and persistence
+// goes through a byte buffer, so it runs unchanged in native unit tests.
 class Looper {
 public:
-  static constexpr int MAX_EVENTS = 1024;
+  static constexpr int    MAX_EVENTS     = 1024;
+  static constexpr size_t HEADER_BYTES   = 12;
+  static constexpr size_t EVENT_BYTES    = 8;
+  static constexpr size_t MAX_SAVE_BYTES = HEADER_BYTES + MAX_EVENTS * EVENT_BYTES;
 
-  bool begin(int max_seconds, int sample_rate, int channels);
+  void onPrimaryPress(uint32_t now_ms);   // FS1: Empty→Rec→Play→Overdub→Play→…
+  void onPlayStopPress(uint32_t now_ms);  // FS2 short: Play↔Stop (no-op when Empty)
+  void onClearPress();                    // FS2 long: → Empty
+  int  onUndo();                          // FS1 long: events dropped, or -1 if no overdub to undo
+  void toggleMute();                      // no control bound yet
 
-  void onPrimaryPress();    // FS1: Empty→Rec→Play→Overdub→Play→…
-  void onPlayStopPress();   // FS2 short: Play↔Stop (no-op when Empty)
-  void onClearPress();      // FS2 long: → Empty
-  void onUndo();            // FS3 long: drop the newest overdub layer
-  void toggleMute();        // FS3 short
+  // Returns true if the hit went into the loop.
+  bool onDrumHit(uint8_t pad, uint32_t now_ms);
 
-  void onDrumHit(uint8_t pad);
-
-  // Advance the playhead. Returns events whose timestamps fell between the
-  // previous tick and now_ms (caller retriggers drums for each). Caps at
-  // out_capacity; excess events for this tick are dropped (very unlikely
-  // unless tick() is starved). Returns 0 while muted — the playhead keeps
-  // running so unmuting drops back in on the beat.
+  // Advance the playhead. Writes events that came due since the previous tick
+  // to `out` in time order, up to out_capacity (excess is dropped). Writes
+  // nothing while muted — the playhead keeps running so unmuting drops back in
+  // on the beat. A stall longer than a whole loop skips what it missed rather
+  // than bursting it out.
   int tick(uint32_t now_ms, DrumEvent* out, int out_capacity);
 
-  // Persistence. The event log is small enough (8 bytes/event) that a typical
-  // loop is well under a kilobyte, so a save is a short LittleFS write.
-  bool saveTo(const char* path);
-  bool loadFrom(const char* path);
+  // On-flash format, little-endian:
+  //   header  magic u32 · length_ms u32 · event_count u16 · layer_count u8 · 0 u8
+  //   event   t_ms u32 · pad u8 · layer u8 · 0 u16
+  // serialize() returns 0 when there's nothing worth keeping or `cap` is too
+  // small. deserialize() leaves the looper untouched unless it returns Ok, and
+  // comes up Stopped — a pedal that starts playing on power-up is not wanted.
+  size_t     serialize(uint8_t* buf, size_t cap) const;
+  LoadResult deserialize(const uint8_t* buf, size_t len);
 
-  // Set whenever the loop content is finalised (Rec/Overdub → Play, or undo).
-  // Returns true once and clears, so the caller can flush outside the state
-  // transition rather than blocking audio inside it.
+  // Set whenever loop content is finalised. Returns true once and clears, so
+  // the caller can flush outside the state transition.
   bool takeDirty();
 
-  LoopState   state() const      { return state_; }
-  uint32_t    lengthMs() const   { return loop_length_ms_; }
-  uint32_t    positionMs() const { return position_ms_; }
-  int         eventCount() const { return event_count_; }
-  uint8_t     layerCount() const { return layer_count_; }
-  bool        isMuted() const    { return muted_; }
-  const char* stateName() const;
+  LoopState        state() const      { return state_; }
+  uint32_t         lengthMs() const   { return loop_length_ms_; }
+  uint32_t         positionMs() const { return position_ms_; }
+  int              eventCount() const { return event_count_; }
+  const DrumEvent* events() const     { return events_; }
+  uint8_t          layerCount() const { return layer_count_; }
+  bool             isMuted() const    { return muted_; }
+  const char*      stateName() const;
 
 private:
   void enterRecording(uint32_t now_ms);
-  void enterPlaying(uint32_t now_ms);
+  void finishRecording(uint32_t now_ms);
+  void restartPlaying(uint32_t now_ms);
   void enterOverdubbing();
-  void enterStopped();
   void clear();
+  int  emitWindow(uint32_t lo, uint32_t hi, DrumEvent* out, int written, int cap) const;
 
   LoopState state_ = LoopState::Empty;
   bool      muted_ = false;
   bool      dirty_ = false;
-  // Tracks whether /loop.dat is believed to exist, so an empty save skips a
-  // remove() that would otherwise log a VFS error on every state transition.
-  // LittleFS.exists() is no help — it opens the path through the same code that
-  // emits the message.
-  bool      saved_file_ = false;
-
-  int16_t* audio_buf_ = nullptr;
-  size_t   audio_capacity_frames_ = 0;
-  int      sample_rate_ = 44100;
-  int      channels_ = 1;
 
   DrumEvent events_[MAX_EVENTS];
   int       event_count_ = 0;
@@ -84,7 +94,8 @@ private:
   uint8_t layer_count_   = 0;
   uint8_t current_layer_ = 0;
 
-  uint32_t loop_anchor_ms_ = 0;  // wall-clock anchor for current loop iteration
-  uint32_t loop_length_ms_ = 0;  // 0 until first Recording→Playing transition
-  uint32_t position_ms_ = 0;     // [0, loop_length_ms_)
+  uint32_t loop_anchor_ms_ = 0;      // wall-clock time of the current pass's top
+  uint32_t loop_length_ms_ = 0;      // 0 until the first Rec→Play
+  uint32_t position_ms_    = 0;      // playhead at the last tick, [0, length)
+  bool     downbeat_due_   = false;  // a restart owes the downbeat on the next tick
 };

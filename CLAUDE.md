@@ -2,7 +2,7 @@
 
 Guitar drum + looper pedal built on an **AI-Thinker ESP32-Audio-Kit V2.2** (ES8388 codec). Three pads trigger WAV samples streamed from LittleFS through the codec's headphone jack; two footswitches drive an event-log looper; an SSD1306 OLED and a single-colour status LED report state; a pot sets output volume.
 
-Pads are currently mocked with pushbuttons. Future: replace them with FSRs for velocity-sensitive hits — but see **FSR upgrade path**, the current pin map leaves no ADC1 headroom.
+The pads are three FSRs on the guitar, read by a PCF8575 over a 4-wire cable — the default build, `env:guitar`. A second build, `env:buttons`, keeps the breadboard tact switches for bench testing. The PCF8575 only reads pressed or not, so there is no velocity yet: see **FSR pads and the velocity path**.
 
 ## Board pinout (verified against `docs/esp32-audio-kit_v2.2_sch.pdf`)
 
@@ -27,21 +27,22 @@ Strapping pins to avoid repurposing: **0, 2, 12, 15** (boot-mode / SD).
 
 ## Pedal pin map (`src/pins.h`)
 
-**Full rationale, breadboard layout and bring-up checklist: `docs/wiring.md`.** That file is the authority; this is the summary.
+**Full rationale, breadboard layout and bring-up checklist: `docs/wiring.md`.** That file is the authority; this is the summary. The interactive drawing of every connection is `docs/wiring-map.html`.
 
 **Requires DIP switches S1 off, S2 off, S3 off, S4 ON, S5 ON** — S4/S5 route IO13/IO15 to the JTAG header, S2/S3 disconnect the SD card.
 
 | Function | GPIO | Header | Mode |
 |---|---|---|---|
 | OLED SDA / SCK | 22 / 5 | main | `Wire1`/I2C1, 400 kHz, SSD1306 @ 0x3C |
-| Pad 1 / 2 / 3 (kick, snare, hat) | 19 / 23 / 18 | main | `INPUT_PULLUP`, parallel KEY3/KEY4/KEY5 |
+| Guitar bus SDA / SCL (`env:guitar`) | 23 / 18 | main | Bit-banged I²C, ≤100 kHz, 2.2 kΩ pull-ups. PCF8575 @ 0x20, pads on P00/P01/P02 |
+| Pad 1 / 2 / 3 (`env:buttons`) | 19 / 23 / 18 | main | `INPUT_PULLUP`, parallel KEY3/KEY4/KEY5 |
 | FS1 REC/PLAY (tap), UNDO (hold) | 21 | main | `INPUT_PULLUP` |
 | FS2 STOP (tap), CLEAR (hold) | 14 | JTAG | `INPUT_PULLUP` |
 | Pot (volume) | 13 | JTAG | `analogRead`, ADC2_CH4, 11 dB atten |
 | Status LED (single colour) | 12 | JTAG | `OUTPUT` only — see below |
 | *spare* | 15 | JTAG | 3rd footswitch (restores MUTE) or 2nd LED colour |
 
-One 220 Ω resistor for the LED; nothing else external.
+External parts: one 220 Ω resistor for the LED, plus two 2.2 kΩ pull-ups for the guitar bus in the default build.
 
 ### Only ten pins exist
 
@@ -51,14 +52,16 @@ Ten pins against nine needs is why there is **no SD card** (1-bit SDIO wants IO1
 
 ### Pin traps
 
+- **`out.begin()` reconfigures pins.** The audio driver sets 5, 18, 19 and 23 to `INPUT_PULLUP` (its keys), 22 to `OUTPUT` (its LED), 12 to `INPUT_PULLUP` and 21 to `OUTPUT HIGH` (amp enable). By default it would also start the SD card over SPI on 13/14/15/2; `cfg.sd_active = false` stops that. Claim every pedal pin after `out.begin()`.
+- **IO5, IO19, IO23 and IO18 each carry an onboard key** (KEY6, KEY3–KEY5) through a series resistor, with a capacitor to GND on the key side. The schematic's KEYS block prints no values. If the OLED scan finds nothing, suspect the network on IO5. In `env:guitar`, pressing KEY4 or KEY5 stalls the guitar bus.
 - **GPIO 12 is output-only in practice.** Flash-voltage strapping pin: must read LOW at boot. An LED cathode-to-GND can't pull it up, but a switch pull-up or a pot would, and the board wouldn't start.
-- **GPIO 21 is the codec's PA enable**, claimed as `OUTPUT HIGH` by `out.begin()`, so all inputs are claimed *after* it in `setup()`. Reclaiming it as an input leaves the unused speaker amps statically enabled. Using it as an input rather than an LED output is deliberate — blinking there would switch the amps at the blink rate. If FS1 goes dead after the pot bottoms out, the driver re-claimed the pin on a volume-0 mute; clamp the pot's low end.
+- **GPIO 21 is the codec's PA enable**, set as `OUTPUT HIGH` by `out.begin()`, so FS1 is claimed after it. Reclaiming it as an input leaves the unused speaker amps statically enabled. Using it as an input rather than an LED output is deliberate — blinking there would switch the amps at the blink rate. The volume path never touches GPIO 21; an old theory that a volume of 0 re-claims it was checked against the driver and is false.
 - **The pot is on ADC2**, which only works because WiFi is never enabled.
 - **GPIO 14 has onboard LED4** — fine for a switch input (it lights while pressed), which is why the pot went to 13 instead.
 
 ### Free indicators
 
-Onboard **LED5** (GPIO 19) lights on every kick hit; **LED4** (GPIO 14) lights while FS2 is held. Onboard KEY3/KEY4/KEY5 parallel pads 1/2/3, so the pedal is testable on the bare board. The LEDs by the USB socket belong to the battery-charger chip, not the ESP32.
+Onboard **LED4** (GPIO 14) lights while FS2 is held. In `env:buttons`, onboard **LED5** (GPIO 19) lights on every kick hit and onboard KEY3/KEY4/KEY5 parallel pads 1/2/3, so that build is testable on the bare board. In `env:guitar`, IO19 is unused. The LEDs by the USB socket belong to the battery-charger chip, not the ESP32.
 
 ### Two footswitches, five functions
 
@@ -69,74 +72,97 @@ Onboard **LED5** (GPIO 19) lights on every kick hit; **LED4** (GPIO 14) lights w
 ## Build & flash
 
 ```bash
-pio run -t uploadfs    # WAVs in data/ → LittleFS partition
-pio run -t upload      # firmware
+pio run -t uploadfs                 # WAVs in data/ → LittleFS partition
+pio run -t upload                   # env:guitar (default): FSR pads via the PCF8575
+pio run -e buttons -t upload        # env:buttons: breadboard tact-switch pads
 pio device monitor
+pio test -e native                  # firmware logic tests, on the host
+python3 -m unittest discover tools/wiring_map   # wiring map tests
 ```
 
-Partition table is `partitions_pedal.csv`, not the stock `huge_app.csv` — 1.5 MB app (firmware is ~745 KB) and **2.37 MB** LittleFS for samples and saved loops. Chip is an ESP32-D0WD-V3 with 4 MB flash. If you change the table, the filesystem offset moves and you must re-run `uploadfs` or the mount fails at boot.
+Flash over the board's **UART** micro-USB port with a data cable. The upload port is pinned to `/dev/cu.usbserial-0001` in `platformio.ini`. If `Connecting......` hangs: hold BOOT, tap RST, release BOOT. If 460800 baud is unreliable, drop to 115200.
 
-Upload port is pinned to `/dev/cu.usbserial-0001` in `platformio.ini`. If `Connecting......` hangs: hold BOOT, tap RST, release BOOT. If 460800 baud is unreliable, drop to 115200.
+Library versions are pinned to exact commits in `platformio.ini`. The audio libraries' master moves fast and at least once didn't link.
 
-WAVs **must** be 16-bit PCM, 44.1 kHz, mono or stereo. 24-/32-bit files come out as static.
+Partition table is `partitions_pedal.csv`, not the stock `huge_app.csv` — 1.5 MB app (firmware is ~770 KB) and **2.37 MB** LittleFS for samples and saved loops. Chip is an ESP32-D0WD-V3 with 4 MB flash. If you change the table, the filesystem offset moves and you must re-run `uploadfs` or the mount fails at boot.
+
+WAVs **must** be 16-bit PCM, 44.1 kHz, mono or stereo. 24-/32-bit files come out as static. The samples are **not in git** (their licence is unconfirmed), so a fresh clone needs its own `data/kick.wav`, `snare.wav` and `hat.wav` before `uploadfs`.
+
+The repo is public (github.com/phin/drumpad). Never commit keys or secrets.
 
 ## Wiring map
 
-`docs/wiring-map.html` is an interactive drawing of every connection, with one tab per hardware version: the breadboard with tact-switch pads, and FSR pads on the guitar read by a PCF8575. It is generated, so edit `tools/wiring_map/` and run `python3 tools/wiring_map/build.py`. Never hand-edit the HTML. `geometry.py` holds coordinates and wire routing, `common.py` the wiring both versions share, `buttons.py` and `guitar.py` the parts unique to each, and `page.py` the page itself.
+`docs/wiring-map.html` is an interactive drawing of every connection, with one tab per hardware version: the FSR guitar unit (default tab) and the breadboard with tact-switch pads. It is generated, so edit `tools/wiring_map/` and run `python3 tools/wiring_map/build.py`. Never hand-edit the HTML. `geometry.py` holds coordinates and wire routing, `common.py` the wiring both versions share, `guitar.py` and `buttons.py` the parts unique to each, and `page.py` the page itself.
 
-The guitar version puts the PCF8575 on its own I²C bus on IO23 (SDA) and IO18 (SCL), the pins the tact-switch pads free up. No firmware for it exists yet.
+The tests in `tools/wiring_map/tests/` check that every lead lands in a real hole and no hole takes two leads, that every wire lands on a real header pin, that each version's pins agree with `src/pins.h`, and that the committed HTML is up to date.
+
+The breadboard is drawn as Phin's is: rows 1–30 left to right; top rails from the edge in are − then +; bottom rails are − then + at the very bottom.
 
 ## Code shape
 
 | File | Owns |
 |---|---|
 | `src/pins.h` | The pin map. Single source of truth |
-| `src/main.cpp` | Audio chain, input polling, transport dispatch |
-| `src/looper.{h,cpp}` | Loop state machine, event log, layers, persistence |
-| `src/samples.{h,cpp}` | SD mount, per-pad sample banks, file opening |
-| `src/buttons.{h,cpp}` | Debounce + short/long press discrimination |
+| `src/main.cpp` | Audio chain, input dispatch, transport |
+| `src/press.{h,cpp}` | Debounce and short/long press decoding |
+| `src/buttons.{h,cpp}` | A `PressDecoder` on a GPIO |
+| `src/pads.h`, `pads_guitar.cpp`, `pads_buttons.cpp` | Where the pads come from; the PlatformIO env builds one of the two |
+| `src/guitar_pads.{h,cpp}` | PCF8575 pad reader: polling, bad-read rejection, unplug grace |
+| `src/i2c_bitbang.{h,cpp}` | Software I²C master over an `OpenDrainLines` interface |
+| `src/looper.{h,cpp}` | Loop state machine, event log, layers, on-flash byte format |
+| `src/loop_store.{h,cpp}` | Moves that byte format to and from `/loop.dat` |
+| `src/samples.{h,cpp}`, `sample_names.{h,cpp}` | Per-pad sample banks; naming and sorting |
 | `src/ui.{h,cpp}` | Core-0 task, pot sampling, snapshot handoff |
 | `src/display.{h,cpp}` | SSD1306 rendering |
-| `src/statusled.{h,cpp}` | Single-LED state machine |
+| `src/statusled.{h,cpp}`, `led_pattern.{h,cpp}` | The LED pin, and the pattern as a pure function |
+| `src/volume.h` | Pot counts → codec volume |
 | `src/uistate.h` | `UiSnapshot`, the audio-core → UI-core payload |
+
+**Logic is kept hardware-free so it can be tested.** `press`, `looper`, `guitar_pads`, `i2c_bitbang`, `led_pattern`, `sample_names` and `volume.h` include no Arduino headers; `env:native` compiles them and `test/` covers them. Anything touching Arduino, LittleFS or a GPIO stays in a thin wrapper (`buttons`, `loop_store`, `pads_*`, `statusled`, `samples`). Keep new logic on the pure side.
 
 Audio chain:
 
 ```
-File (LittleFS or SD)  →  StreamCopy  →  EncodedAudioStream(WAVDecoder)
-                       →  ChannelFormatConverterStream  →  I2SCodecStream(AudioKitEs8388V1)
+File (LittleFS)  →  StreamCopy  →  EncodedAudioStream(WAVDecoder)
+                 →  ChannelFormatConverterStream  →  I2SCodecStream(AudioKitEs8388V1)
 ```
 
 Re-triggering calls `play(pad)`, which closes the current `File`, opens the pad's active sample via `samples::open()`, calls `decoder.begin()` to reset the WAV header parser, and reuses the same `StreamCopy`. Single voice — a new hit cuts the old one.
 
-**The converter is what makes mono samples safe.** Files are mono to halve their size, but the codec always runs stereo (`AudioInfo info(44100, 2, 16)`). `ChannelFormatConverterStream` widens whatever the decoder produces, re-configuring its input side on each file's `setAudioInfo` while the codec's channel count never changes. Consequence: a stereo WAV dropped on the SD card also just works, with no per-hit I2S reconfiguration pop.
+**The converter is what makes mono samples safe.** Files are mono to halve their size, but the codec always runs stereo (`AudioInfo info(44100, 2, 16)`). `ChannelFormatConverterStream` widens whatever the decoder produces, re-configuring its input side on each file's `setAudioInfo` while the codec's channel count never changes. Consequence: a stereo WAV dropped in `data/` also just works, with no per-hit I2S reconfiguration pop.
+
+**Known latency issue, not yet fixed.** The I2S driver keeps 6 × 512 frames ≈ 70 ms queued, and `copier.copy()` blocks until there's room. So during playback `loop()` runs about every 11.6 ms, and a new hit is heard behind whatever is still queued: up to ~70 ms late. Smaller `buffer_count`/`buffer_size` in the I2S config is the likely fix. Tune it by ear, watching for underruns during LittleFS writes.
 
 ### Sample banks
 
-`samples.cpp` gives each pad an ordered list, all on LittleFS. Slot 0 is the built-in (`/kick.wav`), then `/<pad>/*.wav` alphabetically — up to 12 per pad. **Holding a pad for 600 ms cycles its bank** and auditions the result.
+`samples.cpp` gives each pad an ordered list, all on LittleFS. Slot 0 is the built-in (`/kick.wav`), then `/<pad>/*.wav`, sorted case-insensitively by the firmware (directory listings promise no order) — up to 12 per pad. **Holding a pad for 600 ms cycles its bank** and auditions the result.
 
-That gesture exists because there is no spare pin. The obvious candidate, GPIO 13 / onboard KEY2, is the SD card's DAT3 line. `PressMode::InstantLong` lets the pad fire on the press edge *and* report the hold separately, so adding the gesture costs the hit nothing.
+That gesture exists because there is no spare pin. `PressMode::InstantLong` lets the pad fire on the press edge *and* report the hold separately, so adding the gesture costs the hit nothing.
 
-Adding sounds needs no recompile — copy WAVs onto the card. Format must match: 16-bit PCM 44.1 kHz.
+Adding sounds needs no recompile — drop WAVs under `data/` and re-run `uploadfs`. Format must match: 16-bit PCM 44.1 kHz.
 
 ### Two-core split
 
-A full 128x32 I2C frame takes ~15 ms. Doing that inline would starve `copier.copy()` and glitch the audio, so **the UI runs on core 0** (`ui.cpp`) and `loop()` stays on core 1 with the audio.
+A full 128x32 I2C frame takes ~12 ms. Doing that inline would starve `copier.copy()` and glitch the audio, so **the UI runs on core 0** (`ui.cpp`) and `loop()` stays on core 1 with the audio.
 
 The handoff is a `UiSnapshot` copied under a `portMUX` spinlock. `pad_hits` is a bitmask that **accumulates** across `publish()` calls and is only cleared when the UI core has actually drawn it, so a hit landing between frames isn't lost.
 
 Two rules this split imposes:
 
-- **All I2C0 traffic belongs to core 0** — codec register writes included. Because the display shares the codec's bus, a volume write from `loop()` could block behind a 15 ms display frame and glitch the audio. So `main.cpp` hands `ui::begin()` a `VolumeSink` and the UI core calls it, gated by a 1% deadband so pot noise doesn't hammer the register.
-- **The UI core touches only `Wire`, GPIO and ADC.** It never reaches back into `Looper`.
+- **Codec volume writes run on core 0.** The codec is on `Wire` (internal 32/33) and the OLED on `Wire1` (22/5), so they don't share a bus, but blocking I²C calls stay off the audio core. `main.cpp` hands `ui::begin()` a `VolumeSink` and the UI core calls it, gated by a 1% deadband so pot noise doesn't hammer the register.
+- **The UI core touches only `Wire`/`Wire1`, GPIO and ADC.** It never reaches back into `Looper`.
+
+The guitar bus is bit-banged from `loop()` on core 1, at most every 2 ms (~0.3 ms a read), which the ~70 ms I2S queue absorbs easily.
 
 ### Input handling
 
-`Button::poll()` debounces at 25 ms and returns at most one event per call. `long_press_ms == 0` reports `Short` on the **press** edge (pads, FS1 — a hit or a punch-in has to land under the finger). A nonzero threshold defers `Short` to release, since a hold can't be ruled out until then, and fires `Long` the moment the threshold passes so a held footswitch responds while it's still down.
+`PressDecoder::update()` debounces at 25 ms and returns at most one event per call. The first edge after a quiet spell is accepted at once, then edges are ignored for 25 ms. `long_press_ms == 0` reports `Short` on the **press** edge (pads, FS1 — a hit or a punch-in has to land under the finger). A nonzero threshold defers `Short` to release, since a hold can't be ruled out until then, and fires `Long` the moment the threshold passes so a held footswitch responds while it's still down.
+
+`loop()` polls the footswitches before the pads, so a pad struck together with the punch-in lands on the loop's downbeat.
 
 ## Looper
 
-Event-log looper: pads log MIDI-style `DrumEvent`s and `tick()` retriggers the WAVs at the right offsets. It does not record audio *yet* — the v2 pin map keeps GPIO 35 (I2S DIN) free, so line-in capture is now possible; it just isn't built.
+Event-log looper: pads log MIDI-style `DrumEvent`s and `tick()` retriggers the WAVs at the right offsets. It does not record audio *yet* — GPIO 35 (I2S DIN) is an internal trace, so line-in capture was never blocked by the pin map; it just isn't built.
 
 ```
 Empty ──FS1──▶ Recording ──FS1──▶ Playing ──FS1──▶ Overdubbing ──FS1──▶ Playing …
@@ -152,28 +178,29 @@ Any state ──FS2 held 600ms──▶ Empty
 | FS1 | 21 | Cycle Empty→Rec→Play→Overdub→Play… | Undo newest overdub layer |
 | FS2 | 14 | Play/Stop toggle (no-op when Empty) | Clear to Empty |
 
+**Transport.** Rec→Play and Stop→Play start the pass from the top. Overdub→Play keeps the playhead running, so ending an overdub doesn't jump the groove. Overdub→Play and Overdub→Stop both mark the loop dirty so the pass is saved.
 
-**Layers.** Each `DrumEvent` carries a `layer`. The first recording pass is layer 0; every `Play→Overdub` transition opens a new one. `onUndo()` compacts out the top layer's events. It refuses to drop layer 0 — that would leave a correct-length loop with nothing in it, which is a worse Clear. Undo mid-overdub discards the in-progress pass and opens a fresh one so the foot can stay down. `layer_count_` saturates at 255 rather than wrapping, since aliasing back onto layer 0 would make undo destructive.
+**Timing.** Time comes in as arguments (`main.cpp` passes `millis()`), so the looper runs unchanged in tests. Event offsets live in `(0, length]`: the downbeat is stored as `length`, not 0, so it falls inside the `(previous, now]` window that closes each pass. A restart owes the downbeat on the next tick. An overdub hit is stamped at the playhead the last tick reached, so it replays from the next pass instead of echoing straight back. A stall longer than a whole loop skips what it missed rather than bursting it out.
+
+**Layers.** Each `DrumEvent` carries a `layer`. The first recording pass is layer 0; every `Play→Overdub` transition opens a new one. `onUndo()` compacts out the top layer's events and returns how many it dropped, or -1. It refuses to drop layer 0 — that would leave a correct-length loop with nothing in it, which is a worse Clear. Undo mid-overdub discards the in-progress pass and opens a fresh one so the foot can stay down. `layer_count_` saturates at 255 rather than wrapping, since aliasing back onto layer 0 would make undo destructive.
 
 **Mute** stops `tick()` emitting events but keeps the playhead advancing and re-anchoring, so unmuting drops back in on the beat instead of restarting the bar.
 
-Drum re-triggers from `tick()` use `triggerPad(pad, log_to_loop=false)` so they don't double-record during overdub.
+Drum re-triggers from `tick()` use `triggerPad(pad, log_to_loop=false, now)` so they don't double-record during overdub.
 
-**Buffers.** `audio_buf_` is an `int16_t` mono PSRAM allocation sized at `begin(seconds, sr, channels)` — default `30, 44100, 1` ≈ 2.6 MB. Allocated but unused; it's the landing pad for audio looping. Event log is a fixed `DrumEvent[1024]` in SRAM (~8 KB), appended and NOT sorted, so `tick()` does a full linear scan per window — N is small.
+**Buffers.** The event log is a fixed `DrumEvent[1024]` in SRAM (~8 KB), appended and NOT sorted, so `tick()` does a full linear scan per window — N is small. There is no audio buffer: an unused 2.6 MB PSRAM allocation was removed. Add one back when audio looping is built.
 
-**Time base.** `millis()`. Fine for an event-log looper; audio looping would need a sample-count clock so audio and events stay phase-locked.
-
-**To add audio looping** (now unblocked by the v2 map): switch to `RXTX_MODE` with `cfg.input_device = ADC_INPUT_LINE2`, feed line-in PCM into a `Looper::writeInput`, and mix loop audio + live input + drum WAVs through `OutputMixer<int16_t>` (audio-tools `CoreAudio/AudioOutput.h`). Reference: `streams-audiokit-ram-audiokit.ino` in the library's examples.
+**To add audio looping:** switch to `RXTX_MODE` with `cfg.input_device = ADC_INPUT_LINE2`, feed line-in PCM into a `Looper::writeInput`, and mix loop audio + live input + drum WAVs through `OutputMixer<int16_t>` (audio-tools `CoreAudio/AudioOutput.h`). Reference: `streams-audiokit-ram-audiokit.ino` in the library's examples. It will need a sample-count clock so audio and events stay phase-locked.
 
 ### Persistence
 
-Saved to `/loop.dat` on LittleFS — an event-log loop is ≤ 8 KB (`DrumEvent` is 8 bytes, capped at 1024) and typically a few hundred bytes.
+Saved to `/loop.dat` on LittleFS by `LoopStore`. `Looper::serialize()`/`deserialize()` own the format: a 12-byte header (magic `DPL1`, length, event count, layer count) and 8 bytes per event, all little-endian. A loop is ≤ 8 KB and typically a few hundred bytes.
 
-`enterPlaying()` and `onUndo()` set a dirty flag rather than writing inline; `loop()` calls `takeDirty()` and flushes **outside** the state transition so a flash write never lands inside one. Restored at boot into `Stopped`. Clear sets dirty with an empty loop, which makes `saveTo()` delete the file — so Clear also clears what survives a power cycle.
+`deserialize()` rejects a short buffer, a bad magic, a zero length, an impossible event count, an event past the loop's end, or an event on a layer that doesn't exist — and leaves the looper untouched unless it succeeds. Files from older firmware load: a downbeat stored as 0 becomes `length`, and a layer count of 0 means 1. Restored loops come up `Stopped`.
 
-Events are written as raw structs, so `LOOP_MAGIC` must be bumped if `DrumEvent`'s layout ever changes; `loadFrom()` rejects a bad magic, a zero length, or an out-of-range event count.
+State transitions set a dirty flag rather than writing inline; `loop()` calls `takeDirty()` and flushes **outside** the transition, so a flash write never lands inside one. Clear sets dirty with an empty loop, which makes `save()` delete the file — so Clear also clears what survives a power cycle. Bump `LOOP_MAGIC` if the format ever changes.
 
-**Loop length is not flash-bound.** `loop_length_ms_` is a `uint32_t`, so duration is effectively unlimited; the only cap is `MAX_EVENTS = 1024` *hits*, which is ~4 minutes of continuous 4-hits-per-second playing. The `30` in `looper.begin(30, 44100, 1)` sizes the **unused** PSRAM audio buffer and constrains nothing today. Raising `MAX_EVENTS` is cheap in RAM (8 bytes each) but `tick()` linear-scans the whole log per window — past a few thousand events, sort the log and walk it with a cursor instead of growing the array.
+**Loop length is not flash-bound.** `loop_length_ms_` is a `uint32_t`; the only cap is `MAX_EVENTS = 1024` *hits*, which is ~4 minutes of continuous 4-hits-per-second playing. Raising it is cheap in RAM (8 bytes each), but `tick()` linear-scans the whole log per window — past a few thousand events, sort the log and walk it with a cursor instead.
 
 ## Status LED
 
@@ -195,31 +222,34 @@ Events are written as raw structs, so `LOOP_MAGIC` must be bumped if `DrumEvent`
 
 The pedal stays fully playable if the panel doesn't ACK — `display::begin()` returns false and `render()` becomes a no-op rather than halting.
 
-## FSR upgrade path
+The SSD1306 is constructed with 400 kHz both during and after transfers. Its default restores 100 kHz after every frame, re-clocking `Wire1` twice per frame.
 
-**Native pins cannot do this.** FSRs need one ADC1 channel each plus one for the pot, and the ESP32-A1S only breaks out ADC1 on 32, 33, 34, 35, 36, 39 — 32/33 are the codec I2C, 35 is I2S DIN, 39 is headphone detect, 34 is the pot. Two usable channels for four analog inputs.
+## FSR pads and the velocity path
 
-**Use an ADS1015** on the OLED's `Wire1` bus at 22/5 (address 0x48 — no collision with the panel's 0x3C). Four single-ended channels: three FSRs plus the pot. Wire each FSR as the bottom leg of a divider with 10k to 3V3.
+The FSRs are read as on/off by a PCF8575 on the guitar (`guitar_pads.cpp`), over a bus of their own bit-banged on IO23/IO18 (`i2c_bitbang.cpp`). Both hardware I²C controllers are taken: the codec has `Wire` and the OLED `Wire1`. The bus runs at ≤100 kHz with 2.2 kΩ pull-ups for a few metres of cable.
 
-12-bit rather than the ADS1115's 16 is the right trade here — velocity reduces to a few usable steps anyway, while the ADS1015's **3300 SPS against 860** is what sets how late a hit lands (~1.2 ms for a four-channel sweep, versus ~4.6 ms). Same pinout and registers; only the `Adafruit_ADS1015` class and ×16 LSB scaling differ.
+- A read with any non-pad pin low is rejected as garbage (SDA shorted low reads all zeros).
+- Up to five failed reads in a row are ridden out on the last good state, so one glitch mid-hold can't end the hold and re-strike the pad.
+- After five, the unit counts as unplugged and its pads are released. Connects and disconnects are logged.
 
-Code change is confined to the pad read: swap `Button::poll()` for a threshold on the ADS1015 sample, then pass the magnitude above threshold into `play()` as a velocity, mapped to `out.setVolume()` before `copier.begin(...)`.
+**Velocity** needs an ADC. Native pins can't do it: IO13 is the only reachable, safe ADC pin, and the pot has it. Add an **ADS1015** to the same guitar bus (0x48, no clash with the PCF8575's 0x20), wiring each FSR as the bottom leg of a divider with 10k to 3V3. Then pass the magnitude above threshold into `play()` as a per-hit volume.
 
-**The bus is the blocker, not the ADC.** `Wire1` belongs to core 0, where an OLED frame holds it ~15 ms. Fine for footswitches (25 ms debounce absorbs it), not for a pad hit whose timestamp lands in the loop. Give input polling priority over the display — partial frames, shorter redraw, or a promptly-yielded mutex — before moving pads onto I2C.
+12-bit rather than the ADS1115's 16 is the right trade — velocity reduces to a few usable steps anyway, while the ADS1015's **3300 SPS against 860** is what sets how late a hit lands (~1.2 ms for a four-channel sweep, versus ~4.6 ms). Same pinout and registers; only the `Adafruit_ADS1015` class and ×16 LSB scaling differ — or read it through `I2cBus` like the PCF8575.
 
-Avoid putting the pot on ADC2 (GPIO 13/14) as a shortcut — it works only because WiFi is never enabled, and breaks silently the moment anyone turns WiFi on.
+Because the guitar has its own bus, the OLED's frames no longer delay pad reads.
 
 ## Known dead-ends to skip
 
 - **Don't enable WiFi or Bluetooth.** Deliberate project constraint, not an oversight. The volume pot sits on an ADC2 channel, and ADC2 is unusable while the WiFi driver is running — turning the radio on silently kills the knob. The chip has the hardware (`Features: WiFi, BT` from `esptool flash_id`); we simply never initialise it.
 - Don't try `AudioKitEs8388V2` — wrong pinout for this board, NACKs I2C.
-- Don't give the OLED its own bus. Two spare GPIOs are worth more than bus isolation here, and the v2 map has none to spare.
-- Don't call `ui::begin()` or `fs_undomute.begin()` before `out.begin()` — the codec owns bus init and claims GPIO 21.
+- Don't put the guitar cable on the OLED's `Wire1`. The cable needs ≤100 kHz, which would stretch every OLED frame to ~47 ms and delay pad reads.
+- Don't claim any pin (`pads::begin()`, a `Button`, `ui::begin()`) before `out.begin()`. It resets 5/12/18/19/21/22/23 to its own defaults.
 - Don't drive an LED on GPIO 21 — it's the speaker-amp enable. Static input levels only, or the amps tick at the blink rate.
-- Don't put an output on GPIO 23/19/18/5 — the onboard buttons would short it to GND when pressed.
+- Don't put an output on GPIO 23/19/18/5 — the onboard buttons would short it to GND when pressed. (The guitar bus on 23/18 is open-drain, so that's safe.)
 - Don't use `INPUT_PULLUP` on GPIO 34/35/36/39 — input-only pins with no internal pull-ups.
 - Don't put a pull-up on GPIO 12 — strapping pin, must read LOW at boot or the chip configures for 1.8 V flash.
-- Don't enable the SD card without first moving FS2 off IO14 and freeing IO15 — 1-bit SDIO needs both.
+- Don't enable the SD card without first moving FS2 off IO14 and freeing IO15 — 1-bit SDIO needs both. The driver's own SD start is turned off with `cfg.sd_active = false`.
+- Don't unpin the audio libraries in `platformio.ini` without building both envs.
 
 ## Breadboard gotcha
 

@@ -27,15 +27,17 @@ def add_power(v):
 
 
 def add_oled(v):
-    v.part("oled", "s1", "OLED module, pins in a1–a4. Drawn see-through: it sits over rows 1–5.", parts.oled())
+    v.part("oled", "s1", "OLED module, pins in a1–a4. Drawn see-through: it sits over rows 1–5.", *parts.oled())
     v.wire("o-gnd", "s1", C["blue"], up(hole("b", 1), gap(0), Y["bt"]),
            "b1 → top blue rail. Grounds the OLED's GND pin in a1.", ends=[hole("b", 1), (gap(0), Y["bt"])])
     v.wire("o-vcc", "s1", C["red"], up(hole("b", 2), gap(1), Y["rt"]),
            "b2 → top red rail. Powers the OLED's 3V3/VCC pin in a2.", ends=[hole("b", 2), (gap(1), Y["rt"])])
     v.wire("o-scl", "s1", C["s1"], lane(main_pin("5"), 224, gap(2), into(gap(2), hole("b", 3))),
-           "b3 → IO5 on the main header. OLED clock (SCL/SCK) from a3.", ends=[hole("b", 3)], pin=main_pin("5"))
+           "b3 → IO5 on the main header. OLED clock (SCL/SCK) from a3.", ends=[hole("b", 3)], pin=main_pin("5"),
+           signal="oled_scl")
     v.wire("o-sda", "s1", C["s1"], lane(main_pin("22"), 236, gap(4), into(gap(4), hole("b", 4))),
-           "b4 → IO22 on the main header. OLED data (SDA) from a4.", ends=[hole("b", 4)], pin=main_pin("22"))
+           "b4 → IO22 on the main header. OLED data (SDA) from a4.", ends=[hole("b", 4)], pin=main_pin("22"),
+           signal="oled_sda")
     v.section("s1", "Stage 1 · OLED", "Module pins in column a. If its silkscreen reads 3V3 GND SCL SDA instead, swap where b1 and b2 go.", [
         ("OLED GND", "a1 · jumper b1", "<b>top blue rail</b>", ["oled", "o-gnd"]),
         ("OLED 3V3 / VCC", "a2 · jumper b2", "<b>top red rail</b>", ["oled", "o-vcc"]),
@@ -45,11 +47,12 @@ def add_oled(v):
 
 
 def add_pot(v):
-    v.part("pot", "s2", "Volume pot. Its three legs go in a8, a9 (middle leg) and a10.", parts.pot())
+    v.part("pot", "s2", "Volume pot. Its three legs go in a8, a9 (middle leg) and a10.", *parts.pot())
     v.wire("k-top", "s2", C["red"], up(hole("b", 8), gap(7), Y["rt"]),
            "b8 → top red rail. One outer leg of the pot to 3V3.", ends=[hole("b", 8), (gap(7), Y["rt"])])
     v.wire("k-wiper", "s2", C["s2"], lane(jtag_pin("13"), 248, gap(9), into(gap(9), hole("b", 9))),
-           "b9 → IO13, JTAG pin 2. The pot's middle leg (wiper).", ends=[hole("b", 9)], pin=jtag_pin("13"))
+           "b9 → IO13, JTAG pin 2. The pot's middle leg (wiper).", ends=[hole("b", 9)], pin=jtag_pin("13"),
+           signal="pot")
     v.wire("k-bot", "s2", C["blue"], up(hole("b", 10), gap(10), Y["bt"]),
            "b10 → top blue rail. The other outer leg of the pot to GND.", ends=[hole("b", 10), (gap(10), Y["bt"])])
     v.section("s2", "Stage 2 · Pot", "Needs DIP switch 4 ON. The middle leg is the one that matters; swapping the outer two only flips the knob's direction.", [
@@ -60,13 +63,14 @@ def add_pot(v):
 
 
 def add_led(v):
-    v.part("led", "s4", "Status LED. − leg (short, flat rim) in a27, + leg (long) in a28.", parts.led())
+    v.part("led", "s4", "Status LED. − leg (short, flat rim) in a27, + leg (long) in a28.", *parts.led())
     v.part("res", "s4", "220 Ω resistor from b28 to b30. Joins the LED's + row to row 30.",
-           parts.resistor_along_b(28, 30, "220"))
+           *parts.resistor_along_b(28, 30, "220"))
     v.wire("l-gnd", "s4", C["blue"], up(hole("b", 27), gap(26), Y["bt"]),
            "b27 → top blue rail. The LED's − side to ground.", ends=[hole("b", 27), (gap(26), Y["bt"])])
     v.wire("l-sig", "s4", C["s4"], lane(jtag_pin("12"), 224, gap(30), into(gap(30), hole("c", 30))),
-           "c30 → IO12, JTAG pin 3. Drives the LED through the resistor.", ends=[hole("c", 30)], pin=jtag_pin("12"))
+           "c30 → IO12, JTAG pin 3. Drives the LED through the resistor.", ends=[hole("c", 30)], pin=jtag_pin("12"),
+           signal="led")
     v.section("s4", "Stage 4 · LED", "Nothing but this LED ever goes on IO12.", [
         ("LED − leg (short, flat rim)", "a27 · jumper b27", "<b>top blue rail</b>", ["led", "l-gnd"]),
         ("LED + leg (long)", "a28", "row 28 → the resistor", ["led", "res"]),
@@ -88,13 +92,15 @@ def add_footswitches(v, fs1_x, fs2_x):
     v.wire("f1-a", "s5", C["s5"], lead((fs1_x + 10, lug_y), gap(12), f"V{g12[1] + 10} Q{gap(12)},{g12[1]} {g12[0]},{g12[1]}"),
            "FS1 lug A → g12. Its jumper in h12 carries it to IO21.", ends=[g12])
     v.wire("f1-jump", "s5", C["s5"], jog(main_pin("21"), 316, gap(11), into(gap(11), hole("h", 12))),
-           "h12 → IO21, first pin of the main header's bottom row. FS1 signal.", ends=[hole("h", 12)], pin=main_pin("21"))
+           "h12 → IO21, first pin of the main header's bottom row. FS1 signal.", ends=[hole("h", 12)], pin=main_pin("21"),
+           signal="fs_primary")
     v.wire("f1-b", "s5", C["blue"], lead((fs1_x - 10, lug_y), gap(10), f"V{Y['bb']}"),
            "FS1 lug B → bottom blue rail (ground).", ends=[(gap(10), Y["bb"])])
     v.wire("f2-a", "s5", C["s5"], lead((fs2_x - 10, lug_y), gap(15), f"V{g16[1] + 10} Q{gap(15)},{g16[1]} {g16[0]},{g16[1]}"),
            "FS2 lug A → g16. Its jumper in h16 carries it to IO14.", ends=[g16])
     v.wire("f2-jump", "s5", C["s5"], lane(jtag_pin("14"), 260, gap(16), into(gap(16), hole("h", 16))),
-           "h16 → IO14, JTAG pin 4. FS2 signal.", ends=[hole("h", 16)], pin=jtag_pin("14"))
+           "h16 → IO14, JTAG pin 4. FS2 signal.", ends=[hole("h", 16)], pin=jtag_pin("14"),
+           signal="fs_stop")
     v.wire("f2-b", "s5", C["blue"], lead((fs2_x + 10, lug_y), gap(17), f"V{Y['bb']}"),
            "FS2 lug B → bottom blue rail (ground).", ends=[(gap(17), Y["bb"])])
     v.section("s5", "Stage 5 · Footswitches", "Lugs have no polarity. Lug B goes straight into the rail, so the doc's rows 14 and 18 aren't needed.", [
@@ -153,5 +159,5 @@ def note_led(v):
 
 
 def note_flash(v):
-    v.note("To flash", "<p>A micro-USB <em>data</em> cable into the port marked UART, with a USB-C adapter on the Mac end. "
+    v.note("To flash", "<p>A micro-USB <em>data</em> cable into the port marked UART, with a USB-A to USB-C adapter on the Mac end. "
            "If the board lights up but <code>ls /dev/cu.usbserial*</code> lists nothing, the cable only charges.</p>")

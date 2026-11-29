@@ -15,28 +15,10 @@ struct Bank {
 Bank banks[samples::MAX_PADS];
 int  pad_count = 0;
 
-// "/snare/clean-drum-snare.wav" -> "clean-drum-snare"
-void toBasename(const char* path, char* out, size_t out_len) {
-  const char* slash = strrchr(path, '/');
-  const char* start = slash ? slash + 1 : path;
-  const char* dot   = strrchr(start, '.');
-  size_t      n     = dot ? (size_t)(dot - start) : strlen(start);
-  if (n >= out_len) n = out_len - 1;
-  memcpy(out, start, n);
-  out[n] = '\0';
-}
-
-bool isWav(const char* name) {
-  size_t n = strlen(name);
-  return n > 4 && strcasecmp(name + n - 4, ".wav") == 0;
-}
-
-bool addEntry(Bank& b, const char* path) {
+bool addPath(Bank& b, const char* path) {
   if (b.count >= samples::MAX_PER_PAD) return false;
   if (strlen(path) >= samples::MAX_PATH) return false;
-  strcpy(b.paths[b.count], path);
-  toBasename(path, b.names[b.count], samples::MAX_NAME);
-  b.count++;
+  strcpy(b.paths[b.count++], path);
   return true;
 }
 
@@ -47,8 +29,9 @@ void scanDir(Bank& b, const char* pad_name) {
   File dir = LittleFS.open(dir_path);
   if (!dir || !dir.isDirectory()) return;
 
+  int first = b.count;
   for (File f = dir.openNextFile(); f; f = dir.openNextFile()) {
-    if (f.isDirectory() || !isWav(f.name())) continue;
+    if (f.isDirectory() || !samples::isWav(f.name())) continue;
 
     // File::name() is a full path on ESP32 core 2.x but a bare filename on
     // 3.x, so normalise rather than assuming either.
@@ -56,8 +39,9 @@ void scanDir(Bank& b, const char* pad_name) {
     if (f.name()[0] == '/') snprintf(full, sizeof(full), "%s", f.name());
     else snprintf(full, sizeof(full), "%s/%s", dir_path, f.name());
 
-    if (!addEntry(b, full)) break;  // bank full
+    if (!addPath(b, full)) break;  // bank full
   }
+  samples::sortPaths(b.paths + first, b.count - first);
 }
 
 }  // namespace
@@ -72,9 +56,10 @@ void samples::begin(const char* const* pad_names, int count) {
 
     char builtin[MAX_PATH];
     snprintf(builtin, sizeof(builtin), "/%s.wav", pad_names[i]);
-    if (LittleFS.exists(builtin)) addEntry(b, builtin);
+    if (LittleFS.exists(builtin)) addPath(b, builtin);
 
     scanDir(b, pad_names[i]);
+    for (int j = 0; j < b.count; ++j) basename(b.paths[j], b.names[j], MAX_NAME);
 
     Serial.printf("samples: %-6s %d option(s)\n", pad_names[i], b.count);
     if (b.count == 0) Serial.printf("samples: WARNING %s has no sample\n", pad_names[i]);

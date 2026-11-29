@@ -16,11 +16,12 @@ PADS = [(1, 13, "kick", "19", 316), (2, 18, "snare", "23", 296), (3, 23, "hat", 
 def add_pads(v):
     for n, row, name, io, lane_y in PADS:
         v.part(f"pad{n}", "s3", f"Pad {n} ({name}). Legs e{row} e{row + 2} f{row} f{row + 2}, straddling the trench.",
-               parts.tact_pad(n, row, name))
+               *parts.tact_pad(n, row, name))
         target = hole("a", row)
         route = jog if n == 1 else lane
         v.wire(f"d{n}-sig", "s3", C["s3"], route(main_pin(io), lane_y, xr(row), into(xr(row), target)),
-               f"a{row} → IO{io} on the main header. Pad {n} signal.", ends=[target], pin=main_pin(io))
+               f"a{row} → IO{io} on the main header. Pad {n} signal.", ends=[target], pin=main_pin(io),
+               signal=f"pad{n}")
         v.wire(f"d{n}-gnd", "s3", C["blue"], down(hole("j", row), gap(row), Y["bb"]),
                f"j{row} → bottom blue rail. Pad {n} ground side.", ends=[hole("j", row), (gap(row), Y["bb"])])
     v.section("s3", "Stage 3 · Pads", "Each tact switch straddles the trench. Signal on the a side, ground on the j side.", [
@@ -54,5 +55,5 @@ def build():
            "Nothing uses the bottom red rail.</p>")
     common.note_flash(v)
 
-    svg = v.svg(esp32_board({"21", "22", "19", "23", "18", "5", "GND"}, {"13", "12", "14"}), breadboard())
+    svg = v.svg(esp32_board(set(v.header_pins.values())), breadboard())
     return v, svg

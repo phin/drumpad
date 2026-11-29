@@ -1,0 +1,90 @@
+"""Breadboard and header coordinates, at the edges where off-by-ones hide."""
+
+import unittest
+
+from geometry import (HEADER_PINS, JTAG, MAIN_BOTTOM, MAIN_TOP, P, V3_PIN, X1, Y, gap, gpio, hole,
+                      jtag_pin, main_pin, rail_hole, xr)
+
+from .checks import HOLES
+
+
+class Rows(unittest.TestCase):
+    def test_first_and_last_row(self):
+        self.assertEqual(xr(1), X1)
+        self.assertEqual(xr(30), X1 + 29 * P)
+
+    def test_outer_gaps_flank_the_end_rows(self):
+        self.assertEqual(gap(0), xr(1) - P / 2)
+        self.assertEqual(gap(30), xr(30) + P / 2)
+
+    def test_inner_gaps_sit_midway(self):
+        for k in range(1, 30):
+            self.assertEqual(gap(k), (xr(k) + xr(k + 1)) / 2, k)
+
+
+class RailHoles(unittest.TestCase):
+    def test_skipped_gaps(self):
+        self.assertEqual([k for k in range(31) if not rail_hole(k)], [3, 9, 15, 21, 27])
+
+    def test_end_gaps_have_holes(self):
+        self.assertTrue(rail_hole(0))
+        self.assertTrue(rail_hole(30))
+
+    def test_groups_of_five_between_the_skips(self):
+        runs = "".join("o" if rail_hole(k) else " " for k in range(31)).split()
+        self.assertEqual([len(r) for r in runs], [3, 5, 5, 5, 5, 3])
+
+
+class Holes(unittest.TestCase):
+    def test_columns_a_and_j(self):
+        self.assertEqual(hole("a", 1), (xr(1), Y["a"]))
+        self.assertEqual(hole("j", 30), (xr(30), Y["j"]))
+
+    def test_columns_run_top_to_bottom_across_the_trench(self):
+        ys = [Y[c] for c in "abcdefghij"]
+        self.assertEqual(ys, sorted(ys))
+        self.assertGreater(Y["f"] - Y["e"], P)
+        self.assertLess(Y["bt"], Y["a"])
+        self.assertGreater(Y["bb"], Y["j"])
+
+    def test_unknown_column_raises(self):
+        with self.assertRaises(KeyError):
+            hole("k", 1)
+
+    def test_hole_count(self):
+        self.assertEqual(len(HOLES), 10 * 30 + 4 * 26)
+
+    def test_off_grid_points_are_not_holes(self):
+        for xy in [hole("a", 0), hole("j", 31), (gap(3), Y["rt"]), (gap(27), Y["rb"]), (gap(31), Y["bt"]),
+                   (gap(5), Y["a"])]:
+            self.assertNotIn(xy, HOLES)
+
+    def test_end_rail_holes_exist(self):
+        self.assertIn((gap(0), Y["rt"]), HOLES)
+        self.assertIn((gap(30), Y["rb"]), HOLES)
+
+
+class Header(unittest.TestCase):
+    def test_every_pin_has_its_own_position(self):
+        self.assertEqual(len(HEADER_PINS), len(MAIN_TOP) + len(MAIN_BOTTOM) + len(JTAG))
+
+    def test_gpio_reads_the_label(self):
+        self.assertEqual(gpio(main_pin("21")), 21)
+        self.assertEqual(gpio(main_pin("5")), 5)
+        self.assertEqual(gpio(jtag_pin("15")), 15)
+        self.assertEqual(gpio(jtag_pin("14")), 14)
+
+    def test_gpio_rejects_pins_without_a_number(self):
+        for pin in [main_pin("GND"), V3_PIN, (0, 0), None]:
+            with self.subTest(pin=pin), self.assertRaises(ValueError):
+                gpio(pin)
+
+    def test_label_on_the_other_header_raises(self):
+        with self.assertRaises(ValueError):
+            main_pin("13")
+        with self.assertRaises(ValueError):
+            jtag_pin("21")
+
+
+if __name__ == "__main__":
+    unittest.main()

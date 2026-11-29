@@ -24,12 +24,12 @@ def add_guitar_link(v):
     sda, scl = hole("e", 18), hole("e", 23)
     v.wire("b-sda", "s3", C["s3"], lane(main_pin("23"), 296, xr(18), into(xr(18), hole("a", 18))),
            "a18 → IO23 on the main header. Guitar bus data (SDA). This was pad 2's jumper.",
-           ends=[hole("a", 18)], pin=main_pin("23"))
+           ends=[hole("a", 18)], pin=main_pin("23"), signal="guitar_sda")
     v.wire("b-scl", "s3", C["s3b"], lane(main_pin("18"), 284, xr(23), into(xr(23), hole("a", 23))),
            "a23 → IO18 on the main header. Guitar bus clock (SCL). This was pad 3's jumper.",
-           ends=[hole("a", 23)], pin=main_pin("18"))
-    v.part("pu-sda", "s3", "2.2 kΩ pull-up from b18 to the top red rail. Keeps SDA high over the long cable.", parts.pullup(18))
-    v.part("pu-scl", "s3", "2.2 kΩ pull-up from b23 to the top red rail. Keeps SCL high over the long cable.", parts.pullup(23))
+           ends=[hole("a", 23)], pin=main_pin("18"), signal="guitar_scl")
+    v.part("pu-sda", "s3", "2.2 kΩ pull-up from b18 to the top red rail. Keeps SDA high over the long cable.", *parts.pullup(18))
+    v.part("pu-scl", "s3", "2.2 kΩ pull-up from b23 to the top red rail. Keeps SCL high over the long cable.", *parts.pullup(23))
     v.wire("p-rbridge", "s3", C["red"], rail_bridge(28, Y["rt"], Y["rb"], 812),
            "Top red rail ↔ bottom red rail, so the cable can take 3V3 from the bottom one.",
            ends=[(gap(28), Y["rt"]), (gap(28), Y["rb"])])
@@ -148,10 +148,11 @@ def build():
     v.note("Check the output before the amp",
            "<p>Multimeter on DC volts across the ¼″ jack's T and S lugs, pedal on and idle: expect about 0 V. "
            "It's line level, so start with the pot low and use the amp's line input or FX return if it has one.</p>")
-    v.note("Firmware still to write",
-           "<p>Today's firmware reads the pads straight off IO19, IO23 and IO18. This version needs code that reads the "
-           "PCF8575 at address 0x20 over IO23 (SDA) and IO18 (SCL). The wiring can go in first.</p>")
+    v.note("Which firmware",
+           "<p>This is the default build: <code>pio run -t upload</code>. At boot the serial log says whether the "
+           "PCF8575 answered at 0x20; unplugging or replugging the guitar is logged too. For the button "
+           "breadboard, flash <code>pio run -e buttons -t upload</code> instead.</p>")
     common.note_flash(v)
 
-    svg = v.svg(esp32_board({"21", "22", "23", "18", "5", "GND"}, {"13", "12", "14"}), breadboard())
+    svg = v.svg(esp32_board(set(v.header_pins.values())), breadboard())
     return v, svg

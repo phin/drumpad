@@ -14,8 +14,12 @@ def _header_pin(x, y, label, used):
             + f'<text x="{x}" y="{y + 3}" class="t-pin" text-anchor="middle" fill="{fg}">{label}</text>')
 
 
-def esp32_board(used_main, used_jtag):
-    """used_main: labels on the main header's bottom row that carry a wire."""
+def _header_row(x0, y, labels, used):
+    return [_header_pin(x0 + PIN_PITCH * i, y, lbl, (x0 + PIN_PITCH * i, y) in used) for i, lbl in enumerate(labels)]
+
+
+def esp32_board(used):
+    """used: positions of the header pins that carry a wire, drawn gold."""
     s = ['<g class="board">', rect(130, 14, 640, 200, rx=10, fill="#1d242c", stroke="#46525f", stroke_width=1.5)]
 
     # micro-USB ports
@@ -54,11 +58,10 @@ def esp32_board(used_main, used_jtag):
 
     # main header (2 × 7) and JTAG (1 × 4)
     s += [rect(MAIN_X0 - 12, 162, 168, 48, rx=3, fill="#111519"), text(372, 156, "MAIN HEADER", "t-silk2")]
-    s += [_header_pin(MAIN_X0 + PIN_PITCH * i, MAIN_TOP_Y, lbl, i == 6) for i, lbl in enumerate(MAIN_TOP)]
-    s += [_header_pin(MAIN_X0 + PIN_PITCH * i, MAIN_BOTTOM_Y, lbl, lbl in used_main) for i, lbl in enumerate(MAIN_BOTTOM)]
+    s += _header_row(MAIN_X0, MAIN_TOP_Y, MAIN_TOP, used) + _header_row(MAIN_X0, MAIN_BOTTOM_Y, MAIN_BOTTOM, used)
     s += [rect(JTAG_X0 - 12, 186, 96, 24, rx=3, fill="#111519"), text(596, 178, "JTAG", "t-silk2"),
           text(JTAG_X0 - 19, 202, "1", "t-silk2", "end")]
-    s += [_header_pin(JTAG_X0 + PIN_PITCH * i, MAIN_BOTTOM_Y, lbl, lbl in used_jtag) for i, lbl in enumerate(JTAG)]
+    s += _header_row(JTAG_X0, MAIN_BOTTOM_Y, JTAG, used)
     s.append("</g>")
     return "\n".join(s)
 
@@ -67,7 +70,7 @@ def breadboard():
     s = ['<g class="breadboard">',
          rect(40, BB0, 710, 370, rx=8, fill="var(--bb)", stroke="var(--bb-edge)", stroke_width=1.5),
          rect(40, BB0 + 178, 710, 12, fill="var(--bb-trench)")]
-    for y, c in [(BB0 + 7, "red"), (BB0 + 45, "blue"), (BB0 + 323, "blue"), (BB0 + 361, "red")]:
+    for y, c in [(BB0 + 7, "blue"), (BB0 + 45, "red"), (BB0 + 323, "blue"), (BB0 + 361, "red")]:
         s.append(f'<line x1="56" y1="{y}" x2="734" y2="{y}" stroke="{COLORS[c]}" stroke-width="1.6"/>')
     for y, sign in [(Y["rt"], "+"), (Y["bt"], "−"), (Y["bb"], "−"), (Y["rb"], "+")]:
         s += [text(49, y + 4, sign, "t-rail"), text(742, y + 4, sign, "t-rail")]
