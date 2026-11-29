@@ -122,7 +122,7 @@ The breadboard keeps the OLED, pot, LED and footswitch junctions. The guitar's c
 
 The same board and footswitches, with three tact switches straddling the breadboard's centre gap as pads.
 
-The breadboard is drawn with rows 1–30 left to right. From the top edge, the rails run − then +; at the bottom, − then + along the very edge.
+The ESP32 board is turned 180° so both headers face the breadboard: POWER on the right, PHONES on the left. Turned that way the headers read backwards, so the wiring guide lists their pin order. The breadboard is drawn with rows 1–30 left to right. From the top edge, the rails run − then +; at the bottom, − then + along the very edge.
 
 ## Build and flash
 

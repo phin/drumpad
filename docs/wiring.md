@@ -193,16 +193,31 @@ Bottom pair: **blue (−)** on top, **red (+)** at the very bottom. The board's
 3V3 and GND land on the top pair. Pads and footswitches ground on the bottom
 blue rail, which is why the two blue rails are joined.
 
+#### Turn the board round first
+
+Held the way it reads (POWER on the left, PHONES on the right), both headers
+are on the **top** edge: the main header at the top right, JTAG at the top
+left. For the build, turn the board **180°** so they face the breadboard:
+POWER on the right, PHONES on the left, both headers along the bottom. The
+map draws it this way.
+
+Turned round, the silkscreen reads upside down, so go by these:
+
+| Header | Row | Left to right, as you look at it turned round |
+|---|---|---|
+| Main (bottom left) | back row | `GND 5 18 23 19 22 21` |
+| Main (bottom left) | front row, nearest the breadboard | `3V3 3V3 RXD TXD RST 0 GND` |
+| JTAG (bottom right) | single row | `14 12 13 15` — **pin 1 (IO15) is on the right** |
+
+Jumpers from the back row slip down between the front-row pins.
+
 #### The board connections, done once
 
 | Wire | From | To |
 |---|---|---|
-| Power | ESP32 **`3V3`** — main header, top row | **top red** rail |
-| Ground | ESP32 **`GND`** — main header, end of the bottom row | **top blue** rail |
+| Power | ESP32 **`3V3`** — main header, front row, left end | **top red** rail |
+| Ground | ESP32 **`GND`** — main header, front row, right end | **top blue** rail |
 | Ground bridge | **top blue** rail, right-hand end | **bottom blue** rail |
-
-The main header reads `GND 0 RST TXD RXD 3V3 3V3` on top, `21 22 19 23 18 5 GND`
-underneath. The JTAG header is `15 13 12 14` — **pin 1 is IO15.**
 
 ✅ **Check, unpowered:** continuity between the top and bottom blue rails
 beeps. Red against blue must not give a steady beep — a short chirp as the
@@ -374,7 +389,7 @@ Same in both builds. Each switch's lug A lead goes into a junction row on the
 
 | Part | Sits in | Jumper from | Goes to |
 |---|---|---|---|
-| FS1 lug A lead | `g12` | `h12` | ESP32 **IO21** — first pin of the main header's bottom row |
+| FS1 lug A lead | `g12` | `h12` | ESP32 **IO21** — main header, right end of the back row |
 | FS1 lug B lead | **bottom blue** rail | — | — |
 | FS2 lug A lead | `g16` | `h16` | ESP32 **IO14** — JTAG **pin 4** |
 | FS2 lug B lead | **bottom blue** rail | — | — |
@@ -578,7 +593,7 @@ through a pedal is line level and fine.
 
 ## What's reachable
 
-Only two connectors are broken out:
+Only two connectors are broken out. Read with POWER on the left, as printed:
 
 ```
 Main header:  GND  0  RST  TXD  RXD  3V3  3V3
@@ -586,6 +601,9 @@ Main header:  GND  0  RST  TXD  RXD  3V3  3V3
 
 JTAG header:  15  13  12  14        (MTDO MTCK MTDI MTMS)
 ```
+
+For the order with the board turned round for the build, see
+[Turn the board round first](#turn-the-board-round-first).
 
 That's **ten usable GPIOs**: `5 18 19 21 22 23` and `12 13 14 15`. IO0 is the
 boot-mode pin and TXD/RXD are the serial console, so they're off limits.

@@ -54,9 +54,9 @@ def leg_end(x, y):
 class Version:
     """One variant of the pedal: its drawing, checklist and notes."""
 
-    def __init__(self, key, tab, title, blurb, width, height, stages):
+    def __init__(self, key, tab, title, blurb, width, height, stages, x0=0):
         self.key, self.tab, self.title, self.blurb = key, tab, title, blurb
-        self.width, self.height = width, height
+        self.x0, self.width, self.height = x0, width, height  # viewBox; x0 < 0 adds room on the left
         self.stages = stages            # [(key, label, swatch colour or None)]
         self.info = {}
         self.sections = []              # (stage, title, note, rows)
@@ -84,7 +84,7 @@ class Version:
         if pin:
             self.header_pins[id_] = pin
             px, py = pin
-            ring = rect(px - 12, py - 12, 24, 24, rx=4, fill="none", stroke=color,
+            ring = rect(px - 10, py - 10, 20, 20, rx=4, fill="none", stroke=color,
                         stroke_width=2.4, class_="ring")
         self._wires.append(
             f'<g class="wire" data-stage="{stage}" data-id="{id_}" tabindex="0" role="button" '

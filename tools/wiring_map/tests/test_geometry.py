@@ -2,8 +2,9 @@
 
 import unittest
 
-from geometry import (HEADER_PINS, JTAG, MAIN_BOTTOM, MAIN_TOP, P, V3_PIN, X1, Y, gap, gpio, hole,
-                      jtag_pin, main_pin, rail_hole, xr)
+from geometry import (GND_PIN, HEADER_PINS, JTAG, MAIN_GPIO, MAIN_GPIO_Y, MAIN_POWER, MAIN_POWER_Y, P,
+                      PIN_PITCH, PIN_SIZE, V3_PIN, X1, Y, exit_left, exit_right, gap, gpio, hole, jtag_pin,
+                      main_pin, rail_hole, xr)
 
 from .checks import HOLES
 
@@ -66,7 +67,28 @@ class Holes(unittest.TestCase):
 
 class Header(unittest.TestCase):
     def test_every_pin_has_its_own_position(self):
-        self.assertEqual(len(HEADER_PINS), len(MAIN_TOP) + len(MAIN_BOTTOM) + len(JTAG))
+        self.assertEqual(len(HEADER_PINS), len(MAIN_GPIO) + len(MAIN_POWER) + len(JTAG))
+
+    def test_board_is_drawn_turned_round(self):
+        # Turned 180° so the headers face the breadboard: each header reads backwards.
+        self.assertLess(main_pin("5")[0], main_pin("21")[0])
+        self.assertEqual(max(HEADER_PINS, key=lambda xy: (xy[1] == jtag_pin("15")[1], xy[0])), jtag_pin("15"))
+        self.assertLess(MAIN_GPIO_Y, MAIN_POWER_Y)  # GPIO row behind the power row
+
+    def test_power_and_ground_pins_are_front_row_ends(self):
+        self.assertEqual(HEADER_PINS[V3_PIN], "3V3")
+        self.assertEqual(HEADER_PINS[GND_PIN], "GND")
+        self.assertEqual(V3_PIN[1], MAIN_POWER_Y)
+        self.assertEqual(GND_PIN[1], MAIN_POWER_Y)
+
+    def test_back_row_exits_pass_between_front_row_pins(self):
+        front = [xy[0] for xy in HEADER_PINS if xy[1] == MAIN_POWER_Y]
+        for label in MAIN_GPIO:
+            for x in (exit_left(main_pin(label)), exit_right(main_pin(label))):
+                with self.subTest(label=label, x=x):
+                    gap_to_pin = min(abs(x - f) for f in front)
+                    self.assertGreaterEqual(gap_to_pin, PIN_SIZE // 2 + 4)
+                    self.assertEqual(abs(x - main_pin(label)[0]), PIN_PITCH // 2)
 
     def test_gpio_reads_the_label(self):
         self.assertEqual(gpio(main_pin("21")), 21)

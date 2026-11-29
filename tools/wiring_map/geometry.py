@@ -35,28 +35,43 @@ def rail_hole(k):
     return k % 6 != 3
 
 
-# ESP32 board headers, as printed on the board.
-MAIN_TOP = ["GND", "0", "RST", "TXD", "RXD", "3V3", "3V3"]
-MAIN_BOTTOM = ["21", "22", "19", "23", "18", "5", "GND"]
-JTAG = ["15", "13", "12", "14"]
-PIN_PITCH = 24
-MAIN_X0, MAIN_TOP_Y, MAIN_BOTTOM_Y = 300, 174, 198
-JTAG_X0 = 560
+# ESP32 board headers. The board is drawn turned 180° from how it reads — power
+# on the right, PHONES on the left — so both headers face the breadboard. Seen
+# this way each header reads backwards, and the main header's GPIO row sits
+# behind its power row.
+MAIN_GPIO = ["GND", "5", "18", "23", "19", "22", "21"]       # back row, left to right as drawn
+MAIN_POWER = ["3V3", "3V3", "RXD", "TXD", "RST", "0", "GND"]  # front row, nearest the breadboard
+JTAG = ["14", "12", "13", "15"]                               # pin 1 (IO15) at the right
+PIN_PITCH = 26
+PIN_SIZE = 16
+MAIN_X0, MAIN_GPIO_Y, MAIN_POWER_Y = 210, 172, 198
+JTAG_X0, JTAG_Y = 560, 198
 
 
 def main_pin(label):
-    return (MAIN_X0 + PIN_PITCH * MAIN_BOTTOM.index(label), MAIN_BOTTOM_Y)
+    """A pin on the main header's GPIO (back) row."""
+    return (MAIN_X0 + PIN_PITCH * MAIN_GPIO.index(label), MAIN_GPIO_Y)
 
 
 def jtag_pin(label):
-    return (JTAG_X0 + PIN_PITCH * JTAG.index(label), MAIN_BOTTOM_Y)
+    return (JTAG_X0 + PIN_PITCH * JTAG.index(label), JTAG_Y)
 
 
-V3_PIN = (MAIN_X0 + PIN_PITCH * 6, MAIN_TOP_Y)    # the 3V3 pin that is wired
+def exit_left(pin):
+    """x of the gap between front-row pins just left of a back-row pin."""
+    return pin[0] - PIN_PITCH // 2
+
+
+def exit_right(pin):
+    return pin[0] + PIN_PITCH // 2
+
+
+V3_PIN = (MAIN_X0, MAIN_POWER_Y)                     # the 3V3 pin that is wired
+GND_PIN = (MAIN_X0 + PIN_PITCH * 6, MAIN_POWER_Y)    # the GND pin that is wired
 
 HEADER_PINS = {
-    **{(MAIN_X0 + PIN_PITCH * i, MAIN_TOP_Y): label for i, label in enumerate(MAIN_TOP)},
-    **{main_pin(label): label for label in MAIN_BOTTOM},
+    **{main_pin(label): label for label in MAIN_GPIO},
+    **{(MAIN_X0 + PIN_PITCH * i, MAIN_POWER_Y): label for i, label in enumerate(MAIN_POWER)},
     **{jtag_pin(label): label for label in JTAG},
 }
 
@@ -71,19 +86,29 @@ def gpio(pin):
 
 # ---------------------------------------------------------------- paths
 
-def lane(pin, lane_y, riser_x, tail):
-    """Header pin → down to its lane → across → down the riser, then `tail`."""
+def _start(pin, exit_x):
+    """Path start under a header pin. A back-row pin first slips sideways into
+    the gap between the front-row pins below it."""
     px, py = pin
+    half = PIN_SIZE // 2
+    if exit_x is None:
+        return px, f"M{px},{py + half}"
+    return exit_x, f"M{px},{py + half} C{px},{py + 13} {exit_x},{py + 13} {exit_x},{py + 18}"
+
+
+def lane(pin, lane_y, riser_x, tail, exit_x=None):
+    """Header pin → down to its lane → across → down the riser, then `tail`."""
+    sx, d = _start(pin, exit_x)
     r = 10
-    s = 1 if riser_x > px else -1
-    return (f"M{px},{py + 10} V{lane_y - r} Q{px},{lane_y} {px + s * r},{lane_y} "
+    s = 1 if riser_x > sx else -1
+    return (f"{d} V{lane_y - r} Q{sx},{lane_y} {sx + s * r},{lane_y} "
             f"H{riser_x - s * r} Q{riser_x},{lane_y} {riser_x},{lane_y + r} {tail}")
 
 
-def jog(pin, jog_y, riser_x, tail):
+def jog(pin, jog_y, riser_x, tail, exit_x=None):
     """Header pin → small S-bend onto a riser a few px away, then `tail`."""
-    px, py = pin
-    return f"M{px},{py + 10} V{jog_y - 8} C{px},{jog_y} {riser_x},{jog_y} {riser_x},{jog_y + 8} {tail}"
+    sx, d = _start(pin, exit_x)
+    return f"{d} V{jog_y - 8} C{sx},{jog_y} {riser_x},{jog_y} {riser_x},{jog_y + 8} {tail}"
 
 
 def into(riser_x, target):
