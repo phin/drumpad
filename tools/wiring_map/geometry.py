@@ -41,7 +41,9 @@ def rail_hole(k):
 # behind its power row.
 MAIN_GPIO = ["GND", "5", "18", "23", "19", "22", "21"]       # back row, left to right as drawn
 MAIN_POWER = ["3V3", "3V3", "RXD", "TXD", "RST", "0", "GND"]  # front row, nearest the breadboard
-JTAG = ["14", "12", "13", "15"]                               # pin 1 (IO15) at the right
+# The JTAG header is printed with signal names rather than GPIO numbers.
+JTAG = ["MTMS", "MTDI", "MTCK", "MTDO"]                       # left to right as drawn
+JTAG_GPIO = {"MTMS": 14, "MTDI": 12, "MTCK": 13, "MTDO": 15}
 PIN_PITCH = 26
 PIN_SIZE = 16
 MAIN_X0, MAIN_GPIO_Y, MAIN_POWER_Y = 210, 172, 198
@@ -53,8 +55,9 @@ def main_pin(label):
     return (MAIN_X0 + PIN_PITCH * MAIN_GPIO.index(label), MAIN_GPIO_Y)
 
 
-def jtag_pin(label):
-    return (JTAG_X0 + PIN_PITCH * JTAG.index(label), JTAG_Y)
+def jtag_pin(name):
+    """A JTAG pin by its printed name, e.g. "MTCK" for IO13."""
+    return (JTAG_X0 + PIN_PITCH * JTAG.index(name), JTAG_Y)
 
 
 def exit_left(pin):
@@ -79,6 +82,8 @@ HEADER_PINS = {
 def gpio(pin):
     """GPIO number of the header pin drawn at `pin`, read off its printed label."""
     label = HEADER_PINS.get(pin, "")
+    if label in JTAG_GPIO:
+        return JTAG_GPIO[label]
     if not label.isdigit():
         raise ValueError(f"no GPIO header pin at {pin}")
     return int(label)

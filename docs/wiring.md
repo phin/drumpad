@@ -207,7 +207,7 @@ Turned round, the silkscreen reads upside down, so go by these:
 |---|---|---|
 | Main (bottom left) | back row | `GND 5 18 23 19 22 21` |
 | Main (bottom left) | front row, nearest the breadboard | `3V3 3V3 RXD TXD RST 0 GND` |
-| JTAG (bottom right) | single row | `14 12 13 15` — **pin 1 (IO15) is on the right** |
+| JTAG (bottom right) | single row | `MTMS MTDI MTCK MTDO` — that's IO14, IO12, IO13, IO15. The board prints these names, not numbers |
 
 Jumpers from the back row slip down between the front-row pins.
 
@@ -255,7 +255,7 @@ the same holes.
 | Part | Sits in | Jumper from | Goes to |
 |---|---|---|---|
 | Outer leg | `a8` | `b8` | **top red** rail |
-| **Wiper** — middle leg | `a9` | `b9` | ESP32 **IO13** — JTAG **pin 2** |
+| **Wiper** — middle leg | `a9` | `b9` | ESP32 **IO13** — JTAG **MTCK** |
 | Outer leg | `a10` | `b10` | **top blue** rail |
 
 ✅ **Confirm:** `pot: raw nnnn/4095` sweeps roughly 0→4095 end to end and the
@@ -360,7 +360,7 @@ releasing its pads, so a single glitch mid-hold doesn't re-strike a pad.
 | LED **−** cathode — **short** leg, flat side of the rim | `a27` | `b27` | **top blue** rail |
 | LED **+** anode — **long** leg | `a28` | — | — |
 | 220 Ω leg 1 | `b28` | — | — |
-| 220 Ω leg 2 | `b30` | `c30` | ESP32 **IO12** — JTAG **pin 3** |
+| 220 Ω leg 2 | `b30` | `c30` | ESP32 **IO12** — JTAG **MTDI** |
 
 The long leg shares row 28 with the resistor.
 
@@ -391,7 +391,7 @@ Same in both builds. Each switch's lug A lead goes into a junction row on the
 |---|---|---|---|
 | FS1 lug A lead | `g12` | `h12` | ESP32 **IO21** — main header, right end of the back row |
 | FS1 lug B lead | **bottom blue** rail | — | — |
-| FS2 lug A lead | `g16` | `h16` | ESP32 **IO14** — JTAG **pin 4** |
+| FS2 lug A lead | `g16` | `h16` | ESP32 **IO14** — JTAG **MTMS** |
 | FS2 lug B lead | **bottom blue** rail | — | — |
 
 Rows 14 and 18 on the `f–j` side are not used.
@@ -462,9 +462,9 @@ holes; this is the at-a-glance view of the other end:
 | `a18` | IO23 — pad 2 · guitar SDA | main |
 | `a23` | IO18 — pad 3 · guitar SCL | main |
 | `h12` | IO21 — FS1 | main |
-| `b9` | IO13 — pot wiper | **JTAG** pin 2 (MTCK) |
-| `c30` | IO12 — LED via 220 Ω | **JTAG** pin 3 (MTDI) |
-| `h16` | IO14 — FS2 | **JTAG** pin 4 (MTMS) |
+| `b9` | IO13 — pot wiper | **JTAG** MTCK |
+| `c30` | IO12 — LED via 220 Ω | **JTAG** MTDI |
+| `h16` | IO14 — FS2 | **JTAG** MTMS |
 | top red rail | 3V3 | main |
 | top blue rail | GND | main |
 
@@ -599,7 +599,7 @@ Only two connectors are broken out. Read with POWER on the left, as printed:
 Main header:  GND  0  RST  TXD  RXD  3V3  3V3
               21  22  19   23   18   5    GND
 
-JTAG header:  15  13  12  14        (MTDO MTCK MTDI MTMS)
+JTAG header:  MTDO MTCK MTDI MTMS   (printed names: IO15 IO13 IO12 IO14)
 ```
 
 For the order with the board turned round for the build, see

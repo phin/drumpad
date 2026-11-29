@@ -59,6 +59,7 @@ figcaption { color:var(--muted); font-size:13px; max-width:90ch }
 .t-can { fill:#3a4048; font:700 13px var(--display); letter-spacing:.04em }
 .t-can2 { fill:#5e6670; font:500 9px var(--mono) }
 .t-pin { font:600 7px var(--mono) }
+.t-pin-s { font:600 5.6px var(--mono); letter-spacing:-.02em }
 .t-oled { fill:#2c4a6e; font:600 10px var(--mono); letter-spacing:.04em }
 .t-cap { fill:#e7ebee; font:700 11px var(--mono) }
 .t-padname { fill:#5b5f66; font:600 8.5px var(--mono); letter-spacing:.05em; text-transform:uppercase }

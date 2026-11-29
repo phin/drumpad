@@ -49,14 +49,14 @@ def add_pot(v):
     v.part("pot", "s2", "Volume pot. Its three legs go in a8, a9 (middle leg) and a10.", *parts.pot())
     v.wire("k-top", "s2", C["red"], up(hole("b", 8), gap(7), Y["rt"]),
            "b8 → top red rail. One outer leg of the pot to 3V3.", ends=[hole("b", 8), (gap(7), Y["rt"])])
-    v.wire("k-wiper", "s2", C["s2"], lane(jtag_pin("13"), 252, gap(9), into(gap(9), hole("b", 9))),
-           "b9 → IO13, JTAG pin 2. The pot's middle leg (wiper).", ends=[hole("b", 9)], pin=jtag_pin("13"),
+    v.wire("k-wiper", "s2", C["s2"], lane(jtag_pin("MTCK"), 252, gap(9), into(gap(9), hole("b", 9))),
+           "b9 → IO13, the JTAG pin printed MTCK. The pot's middle leg (wiper).", ends=[hole("b", 9)], pin=jtag_pin("MTCK"),
            signal="pot")
     v.wire("k-bot", "s2", C["blue"], up(hole("b", 10), gap(10), Y["bt"]),
            "b10 → top blue rail. The other outer leg of the pot to GND.", ends=[hole("b", 10), (gap(10), Y["bt"])])
     v.section("s2", "Stage 2 · Pot", "Needs DIP switch 4 ON. The middle leg is the one that matters; swapping the outer two only flips the knob's direction.", [
         ("Pot outer leg", "a8 · jumper b8", "<b>top red rail</b>", ["pot", "k-top"]),
-        ("Pot middle leg", "a9 · jumper b9", "<b>IO13</b> · JTAG pin 2", ["pot", "k-wiper"]),
+        ("Pot middle leg", "a9 · jumper b9", "<b>IO13</b> · JTAG MTCK", ["pot", "k-wiper"]),
         ("Pot other outer leg", "a10 · jumper b10", "<b>top blue rail</b>", ["pot", "k-bot"]),
     ])
 
@@ -67,14 +67,14 @@ def add_led(v):
            *parts.resistor_along_b(28, 30, "220"))
     v.wire("l-gnd", "s4", C["blue"], up(hole("b", 27), gap(26), Y["bt"]),
            "b27 → top blue rail. The LED's − side to ground.", ends=[hole("b", 27), (gap(26), Y["bt"])])
-    v.wire("l-sig", "s4", C["s4"], lane(jtag_pin("12"), 228, gap(30), into(gap(30), hole("c", 30))),
-           "c30 → IO12, JTAG pin 3. Drives the LED through the resistor.", ends=[hole("c", 30)], pin=jtag_pin("12"),
+    v.wire("l-sig", "s4", C["s4"], lane(jtag_pin("MTDI"), 228, gap(30), into(gap(30), hole("c", 30))),
+           "c30 → IO12, the JTAG pin printed MTDI. Drives the LED through the resistor.", ends=[hole("c", 30)], pin=jtag_pin("MTDI"),
            signal="led")
     v.section("s4", "Stage 4 · LED", "Nothing but this LED ever goes on IO12.", [
         ("LED − leg (short, flat rim)", "a27 · jumper b27", "<b>top blue rail</b>", ["led", "l-gnd"]),
         ("LED + leg (long)", "a28", "row 28 → the resistor", ["led", "res"]),
         ("220 Ω resistor", "b28 → b30", "joins row 28 to row 30", ["res"]),
-        ("LED signal", "jumper c30", "<b>IO12</b> · JTAG pin 3", ["l-sig", "res"]),
+        ("LED signal", "jumper c30", "<b>IO12</b> · JTAG MTDI", ["l-sig", "res"]),
     ])
 
 
@@ -97,15 +97,15 @@ def add_footswitches(v, fs1_x, fs2_x):
            "FS1 lug B → bottom blue rail (ground).", ends=[(gap(10), Y["bb"])])
     v.wire("f2-a", "s5", C["s5"], lead((fs2_x - 10, lug_y), gap(15), f"V{g16[1] + 10} Q{gap(15)},{g16[1]} {g16[0]},{g16[1]}"),
            "FS2 lug A → g16. Its jumper in h16 carries it to IO14.", ends=[g16])
-    v.wire("f2-jump", "s5", C["s5"], lane(jtag_pin("14"), 276, gap(16), into(gap(16), hole("h", 16))),
-           "h16 → IO14, JTAG pin 4. FS2 signal.", ends=[hole("h", 16)], pin=jtag_pin("14"),
+    v.wire("f2-jump", "s5", C["s5"], lane(jtag_pin("MTMS"), 276, gap(16), into(gap(16), hole("h", 16))),
+           "h16 → IO14, the JTAG pin printed MTMS. FS2 signal.", ends=[hole("h", 16)], pin=jtag_pin("MTMS"),
            signal="fs_stop")
     v.wire("f2-b", "s5", C["blue"], lead((fs2_x + 10, lug_y), gap(17), f"V{Y['bb']}"),
            "FS2 lug B → bottom blue rail (ground).", ends=[(gap(17), Y["bb"])])
     v.section("s5", "Stage 5 · Footswitches", "Lugs have no polarity. Lug B goes straight into the rail, so the doc's rows 14 and 18 aren't needed.", [
         ("FS1 lug A", "lead into g12 · jumper h12", "<b>IO21</b> · main header", ["fs1", "f1-a", "f1-jump"]),
         ("FS1 lug B", "lead", "<b>bottom blue rail</b>", ["fs1", "f1-b"]),
-        ("FS2 lug A", "lead into g16 · jumper h16", "<b>IO14</b> · JTAG pin 4", ["fs2", "f2-a", "f2-jump"]),
+        ("FS2 lug A", "lead into g16 · jumper h16", "<b>IO14</b> · JTAG MTMS", ["fs2", "f2-a", "f2-jump"]),
         ("FS2 lug B", "lead", "<b>bottom blue rail</b>", ["fs2", "f2-b"]),
     ])
 

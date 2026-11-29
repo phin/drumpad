@@ -2,7 +2,7 @@
 
 import unittest
 
-from geometry import (GND_PIN, HEADER_PINS, JTAG, MAIN_GPIO, MAIN_GPIO_Y, MAIN_POWER, MAIN_POWER_Y, P,
+from geometry import (GND_PIN, HEADER_PINS, JTAG, JTAG_GPIO, MAIN_GPIO, MAIN_GPIO_Y, MAIN_POWER, MAIN_POWER_Y, P,
                       PIN_PITCH, PIN_SIZE, V3_PIN, X1, Y, exit_left, exit_right, gap, gpio, hole, jtag_pin,
                       main_pin, rail_hole, xr)
 
@@ -72,7 +72,7 @@ class Header(unittest.TestCase):
     def test_board_is_drawn_turned_round(self):
         # Turned 180° so the headers face the breadboard: each header reads backwards.
         self.assertLess(main_pin("5")[0], main_pin("21")[0])
-        self.assertEqual(max(HEADER_PINS, key=lambda xy: (xy[1] == jtag_pin("15")[1], xy[0])), jtag_pin("15"))
+        self.assertEqual([gpio(jtag_pin(name)) for name in JTAG], [14, 12, 13, 15])
         self.assertLess(MAIN_GPIO_Y, MAIN_POWER_Y)  # GPIO row behind the power row
 
     def test_power_and_ground_pins_are_front_row_ends(self):
@@ -93,8 +93,12 @@ class Header(unittest.TestCase):
     def test_gpio_reads_the_label(self):
         self.assertEqual(gpio(main_pin("21")), 21)
         self.assertEqual(gpio(main_pin("5")), 5)
-        self.assertEqual(gpio(jtag_pin("15")), 15)
-        self.assertEqual(gpio(jtag_pin("14")), 14)
+        self.assertEqual(gpio(jtag_pin("MTDO")), 15)
+        self.assertEqual(gpio(jtag_pin("MTMS")), 14)
+
+    def test_jtag_names_are_the_esp32_jtag_signals(self):
+        self.assertEqual(JTAG_GPIO, {"MTMS": 14, "MTDI": 12, "MTCK": 13, "MTDO": 15})
+        self.assertEqual(sorted(JTAG), sorted(JTAG_GPIO))
 
     def test_gpio_rejects_pins_without_a_number(self):
         for pin in [main_pin("GND"), V3_PIN, (0, 0), None]:
@@ -106,6 +110,8 @@ class Header(unittest.TestCase):
             main_pin("13")
         with self.assertRaises(ValueError):
             jtag_pin("21")
+        with self.assertRaises(ValueError):
+            jtag_pin("13")  # the board prints names, not numbers
 
 
 if __name__ == "__main__":

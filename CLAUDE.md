@@ -37,16 +37,16 @@ Strapping pins to avoid repurposing: **0, 2, 12, 15** (boot-mode / SD).
 | Guitar bus SDA / SCL (`env:guitar`) | 23 / 18 | main | Bit-banged I²C, ≤100 kHz, 2.2 kΩ pull-ups. PCF8575 @ 0x20, pads on P00/P01/P02 |
 | Pad 1 / 2 / 3 (`env:buttons`) | 19 / 23 / 18 | main | `INPUT_PULLUP`, parallel KEY3/KEY4/KEY5 |
 | FS1 REC/PLAY (tap), UNDO (hold) | 21 | main | `INPUT_PULLUP` |
-| FS2 STOP (tap), CLEAR (hold) | 14 | JTAG | `INPUT_PULLUP` |
-| Pot (volume) | 13 | JTAG | `analogRead`, ADC2_CH4, 11 dB atten |
-| Status LED (single colour) | 12 | JTAG | `OUTPUT` only — see below |
-| *spare* | 15 | JTAG | 3rd footswitch (restores MUTE) or 2nd LED colour |
+| FS2 STOP (tap), CLEAR (hold) | 14 | JTAG MTMS | `INPUT_PULLUP` |
+| Pot (volume) | 13 | JTAG MTCK | `analogRead`, ADC2_CH4, 11 dB atten |
+| Status LED (single colour) | 12 | JTAG MTDI | `OUTPUT` only — see below |
+| *spare* | 15 | JTAG MTDO | 3rd footswitch (restores MUTE) or 2nd LED colour |
 
 External parts: one 220 Ω resistor for the LED, plus two 2.2 kΩ pull-ups for the guitar bus in the default build.
 
 ### Only ten pins exist
 
-Two connectors are broken out — main (`21 22 19 23 18 5` usable) and JTAG (`15 13 12 14`). IO0 is the boot pin, TXD/RXD the console. **Everything from GPIO 32 up is an internal trace** (32/33 codec I2C, 34 SD detect, 35 I2S DIN, 36 KEY1, 39 HP detect; 37/38 aren't bonded out of the module) and reaches no pin. Earlier maps in this project's history used 34/35/36/39 and were simply wrong.
+Two connectors are broken out — main (`21 22 19 23 18 5` usable) and JTAG (`15 13 12 14`, printed on the board as their signal names MTDO MTCK MTDI MTMS). IO0 is the boot pin, TXD/RXD the console. **Everything from GPIO 32 up is an internal trace** (32/33 codec I2C, 34 SD detect, 35 I2S DIN, 36 KEY1, 39 HP detect; 37/38 aren't bonded out of the module) and reaches no pin. Earlier maps in this project's history used 34/35/36/39 and were simply wrong.
 
 Ten pins against nine needs is why there is **no SD card** (1-bit SDIO wants IO14+IO15 — the second footswitch and the spare) and why the **LED is single-colour**. Samples live on LittleFS instead, which has ~2.27 MB free.
 

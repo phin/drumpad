@@ -93,10 +93,10 @@ Set the DIP switches by the numbers printed on the block: **1, 2, 3 OFF · 4, 5 
 | Guitar bus SDA / SCL (FSR build) | 23 / 18 | main |
 | Pads 1 / 2 / 3 (buttons build) | 19 / 23 / 18 | main |
 | FS1: record / play, hold to undo | 21 | main |
-| FS2: stop, hold to clear | 14 | JTAG |
-| Volume pot | 13 | JTAG |
-| Status LED | 12 | JTAG |
-| Spare | 15 | JTAG |
+| FS2: stop, hold to clear | 14 | JTAG, printed MTMS |
+| Volume pot | 13 | JTAG, printed MTCK |
+| Status LED | 12 | JTAG, printed MTDI |
+| Spare | 15 | JTAG, printed MTDO |
 
 The board breaks out only ten usable pins, which is why there's one LED colour and no SD card. [`src/pins.h`](src/pins.h) is the single source of truth.
 

@@ -84,7 +84,7 @@ class Version:
         if pin:
             self.header_pins[id_] = pin
             px, py = pin
-            ring = rect(px - 10, py - 10, 20, 20, rx=4, fill="none", stroke=color,
+            ring = rect(px - 13, py - 10, 26, 20, rx=4, fill="none", stroke=color,
                         stroke_width=2.4, class_="ring")
         self._wires.append(
             f'<g class="wire" data-stage="{stage}" data-id="{id_}" tabindex="0" role="button" '

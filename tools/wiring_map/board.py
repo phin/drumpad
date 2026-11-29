@@ -1,6 +1,6 @@
 """The two fixed backgrounds: the ESP32-Audio-Kit board and the breadboard."""
 
-from geometry import (BB0, JTAG, JTAG_X0, JTAG_Y, MAIN_GPIO, MAIN_GPIO_Y, MAIN_POWER, MAIN_POWER_Y,
+from geometry import (BB0, JTAG, JTAG_GPIO, JTAG_X0, JTAG_Y, MAIN_GPIO, MAIN_GPIO_Y, MAIN_POWER, MAIN_POWER_Y,
                       MAIN_X0, PIN_PITCH, PIN_SIZE, Y, gap, hole, rail_hole, xr)
 from svg import COLORS, circle, path, rect, text
 
@@ -8,15 +8,15 @@ GOLD = ("#d8b45a", "#20242a")
 IDLE = ("#3a424c", "#9aa4ae")
 
 
-def _header_pin(x, y, label, used):
+def _header_pin(x, y, label, used, width=PIN_SIZE, cls="t-pin"):
     fill, fg = GOLD if used else IDLE
-    half = PIN_SIZE // 2
-    return (rect(x - half, y - half, PIN_SIZE, PIN_SIZE, rx=2.5, fill=fill)
-            + f'<text x="{x}" y="{y + 2.5}" class="t-pin" text-anchor="middle" fill="{fg}">{label}</text>')
+    return (rect(x - width / 2, y - PIN_SIZE / 2, width, PIN_SIZE, rx=2.5, fill=fill)
+            + f'<text x="{x}" y="{y + 2.5}" class="{cls}" text-anchor="middle" fill="{fg}">{label}</text>')
 
 
-def _header_row(x0, y, labels, used):
-    return [_header_pin(x0 + PIN_PITCH * i, y, lbl, (x0 + PIN_PITCH * i, y) in used) for i, lbl in enumerate(labels)]
+def _header_row(x0, y, labels, used, **kw):
+    return [_header_pin(x0 + PIN_PITCH * i, y, lbl, (x0 + PIN_PITCH * i, y) in used, **kw)
+            for i, lbl in enumerate(labels)]
 
 
 def esp32_board(used):
@@ -64,10 +64,12 @@ def esp32_board(used):
     s += [rect(MAIN_X0 - pad, MAIN_GPIO_Y - pad, PIN_PITCH * 7, MAIN_POWER_Y - MAIN_GPIO_Y + 2 * pad, rx=3, fill="#111519"),
           text(MAIN_X0 + 3 * PIN_PITCH, MAIN_GPIO_Y - pad - 6, "MAIN HEADER", "t-silk2")]
     s += _header_row(MAIN_X0, MAIN_GPIO_Y, MAIN_GPIO, used) + _header_row(MAIN_X0, MAIN_POWER_Y, MAIN_POWER, used)
+    # JTAG is printed with signal names; the GPIO each one is goes above it
     s += [rect(JTAG_X0 - pad, JTAG_Y - pad, PIN_PITCH * 4, 2 * pad, rx=3, fill="#111519"),
-          text(JTAG_X0 + 1.5 * PIN_PITCH, JTAG_Y - pad - 6, "JTAG", "t-silk2"),
-          text(JTAG_X0 + 3 * PIN_PITCH + pad + 4, JTAG_Y + 3, "1", "t-silk2", "start")]
-    s += _header_row(JTAG_X0, JTAG_Y, JTAG, used)
+          text(JTAG_X0 + 1.5 * PIN_PITCH, JTAG_Y - pad - 16, "JTAG", "t-silk2")]
+    s += [text(JTAG_X0 + PIN_PITCH * i, JTAG_Y - pad - 3, f"IO{JTAG_GPIO[name]}", "t-silk2")
+          for i, name in enumerate(JTAG)]
+    s += _header_row(JTAG_X0, JTAG_Y, JTAG, used, width=PIN_PITCH - 3, cls="t-pin-s")
     s.append("</g>")
     return "\n".join(s)
 
