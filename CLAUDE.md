@@ -96,6 +96,8 @@ The repo is public (github.com/phin/drumpad). Never commit keys or secrets.
 
 The tests in `tools/wiring_map/tests/` check that every lead lands in a real hole and no hole takes two leads, that every wire lands on a real header pin, that each version's pins agree with `src/pins.h`, and that the committed HTML is up to date.
 
+`python3 tools/wiring_map/screenshots.py` (needs Chrome and Pillow) renders `docs/images/wiring-<version>.png`, which `README.md` and pull requests show. Refresh them whenever the wiring changes.
+
 The breadboard is drawn as Phin's is: rows 1–30 left to right; top rails from the edge in are − then +; bottom rails are − then + at the very bottom.
 
 ## Code shape
