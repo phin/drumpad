@@ -8,8 +8,9 @@ import math
 from geometry import Y, gap, hole, xr
 from svg import LEAD, METAL, circle, leg_end, path, rect, text
 
-BANDS = {"220": ["#c4302a", "#c4302a", "#7a4a22"], "2k2": ["#c4302a", "#c4302a", "#c4302a"]}
-VALUES = {"220": "220 Ω", "2k2": "2.2 kΩ"}
+BANDS = {"220": ["#c4302a", "#c4302a", "#7a4a22"], "2k2": ["#c4302a", "#c4302a", "#c4302a"],
+         "1k": ["#7a4a22", "#1d1f22", "#c4302a"]}
+VALUES = {"220": "220 Ω", "2k2": "2.2 kΩ", "1k": "1 kΩ"}
 GOLD_BAND = "#c8a640"
 
 
@@ -99,6 +100,21 @@ def pullup(row, value="2k2"):
     s += _bands(Y["rt"] + 6, rx - 6, False, value)
     s.append(text(hx + 10, hy + 18, VALUES[value], "t-val", "start"))  # beside the leg in row b
     legs = [(hx, hy), (rx, Y["rt"])]
+    s += [leg_end(x, y) for x, y in legs]
+    return "".join(s), legs
+
+
+def pullup_below(row, value):
+    """Resistor from j`row` down to the bottom red rail in the gap left of the row.
+    Its body lies over the bottom blue rail, which it steps across without touching."""
+    hx, hy = hole("j", row)
+    rx = gap(row - 1)
+    top = Y["bb"] - 17
+    s = [path(f"M{hx},{hy} Q{rx},{hy} {rx},{hy + 10} V{Y['rb']}", fill="none", stroke=LEAD, stroke_width=2.2),
+         rect(rx - 6, top, 12, 26, rx=5, fill="#e3cfa2", stroke="#a88d55")]
+    s += _bands(top, rx - 6, False, value)
+    s.append(text(rx - 4, Y["i"] + 18, VALUES[value], "t-val", "end"))  # between rows i and j, left of the leg
+    legs = [(hx, hy), (rx, Y["rb"])]
     s += [leg_end(x, y) for x, y in legs]
     return "".join(s), legs
 

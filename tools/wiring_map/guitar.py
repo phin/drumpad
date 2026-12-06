@@ -8,7 +8,7 @@ stay put; the cable lands in the same rows from the other side.
 import common
 import parts
 from board import breadboard, esp32_board
-from geometry import Y, exit_right, gap, hole, into, lane, main_pin, rail_bridge, xr
+from geometry import Y, exit_right, gap, hole, into, lane, main_pin, xr
 from parts import FSR_TOP, P0_Y, p0_pin
 from svg import COLORS as C, Version
 
@@ -30,9 +30,6 @@ def add_guitar_link(v):
            ends=[hole("a", 23)], pin=main_pin("18"), signal="guitar_scl")
     v.part("pu-sda", "s3", "2.2 kΩ pull-up from b18 to the top red rail. Keeps SDA high over the long cable.", *parts.pullup(18))
     v.part("pu-scl", "s3", "2.2 kΩ pull-up from b23 to the top red rail. Keeps SCL high over the long cable.", *parts.pullup(23))
-    v.wire("p-rbridge", "s3", C["red"], rail_bridge(28, Y["rt"], Y["rb"], 812),
-           "Top red rail ↔ bottom red rail, so the cable can take 3V3 from the bottom one.",
-           ends=[(gap(28), Y["rt"]), (gap(28), Y["rb"])])
 
     # cable conductors: module header (GND VCC SCL SDA, top to bottom) → breadboard
     v.wire("c-gnd", "s3", C["blue"],
@@ -59,7 +56,6 @@ def add_guitar_link(v):
                   ("SCL jumper (was pad 3's)", "a23", "<b>IO18</b> · main header", ["b-scl"]),
                   ("SDA pull-up, 2.2 kΩ", "b18", "<b>top red rail</b>", ["pu-sda"]),
                   ("SCL pull-up, 2.2 kΩ", "b23", "<b>top red rail</b>", ["pu-scl"]),
-                  ("Red rail bridge", "top red rail", "<b>bottom red rail</b>", ["p-rbridge"]),
                   ("Cable SDA", "e18", "<b>SDA</b> on the module", ["c-sda", "pcf"]),
                   ("Cable SCL", "e23", "<b>SCL</b> on the module", ["c-scl", "pcf"]),
                   ("Cable 3V3", "bottom red rail", "<b>VCC</b> on the module", ["c-vcc", "pcf"]),
@@ -139,12 +135,13 @@ def build():
            "a 10k–47k resistor from its P pin to VCC makes it need a firmer hit.</p>"
            "<p>Velocity needs an ADS1015 alongside the PCF8575 later.</p>")
     v.note("Switches open at rest",
-           "<p>Meter on continuity, nothing pressed: <code>i12</code> and <code>i16</code> against the bottom blue rail "
-           "should be silent. An unpressed FSR reads open too; on the resistance setting a press shows a few kΩ.</p>")
+           "<p>Meter on continuity, nothing pressed: each footswitch's lug A against its lug B should be silent. "
+           "Test on the lugs before the leads go in. Once FS1's pull-up is in, row 12 also reaches the board's "
+           "power circuitry, which can fool the meter. An unpressed FSR reads open too; on the resistance setting "
+           "a press shows a few kΩ.</p>")
     common.note_footswitch_lugs(v)
     common.note_led(v)
-    v.note("Rails joined",
-           "<p>Top blue against bottom blue should beep, and so should top red against bottom red. Never join red to blue.</p>")
+    common.note_rails(v)
     v.note("Check the output before the amp",
            "<p>Multimeter on DC volts across the ¼″ jack's T and S lugs, pedal on and idle: expect about 0 V. "
            "It's line level, so start with the pot low and use the amp's line input or FX return if it has one.</p>")

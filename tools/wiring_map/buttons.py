@@ -46,13 +46,12 @@ def build():
     common.note_dip(v)
     v.note("Every switch is open at rest",
            "<p>Meter on continuity, nothing pressed. Pads: <code>a13</code>↔<code>j13</code>, <code>a18</code>↔<code>j18</code>, "
-           "<code>a23</code>↔<code>j23</code>. Footswitches: <code>i12</code> and <code>i16</code> against the bottom blue rail.</p>"
+           "<code>a23</code>↔<code>j23</code>. Footswitches: lug A against lug B on each switch, before its leads go in. "
+           "Once FS1's pull-up is in, row 12 also reaches the board's power circuitry, which can fool the meter.</p>"
            "<p>Silent at rest, beep while pressed, silent again on release. Still beeping after release means a latching footswitch, which won't work.</p>")
     common.note_footswitch_lugs(v)
     common.note_led(v)
-    v.note("Ground rails joined",
-           "<p>Probe the top blue rail against the bottom blue rail: it should beep. Only join blue to blue, never red to blue. "
-           "Nothing uses the bottom red rail.</p>")
+    common.note_rails(v)
     common.note_flash(v)
 
     svg = v.svg(esp32_board(set(v.header_pins.values())), breadboard())

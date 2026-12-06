@@ -18,10 +18,14 @@ def add_power(v):
     v.wire("p-bridge", "base", C["blue"], rail_bridge(29, Y["bt"], Y["bb"], 792),
            "Top blue rail ↔ bottom blue rail. Everything on the lower half grounds on the bottom one.",
            ends=[(gap(29), Y["bt"]), (gap(29), Y["bb"])])
-    v.section("base", "Board links", "Power and ground from the ESP32 board, plus the jumper that joins the two ground rails.", [
+    v.wire("p-rbridge", "base", C["red"], rail_bridge(28, Y["rt"], Y["rb"], 812),
+           "Top red rail ↔ bottom red rail. Anything on the lower half that needs 3V3 takes it from the bottom one.",
+           ends=[(gap(28), Y["rt"]), (gap(28), Y["rb"])])
+    v.section("base", "Board links", "Power and ground from the ESP32 board, plus the jumpers that join the top rails to the bottom ones.", [
         ("3V3", "main header, front row, left end", "<b>top red rail</b>", ["p-3v3"]),
         ("GND", "main header, front row, right end", "<b>top blue rail</b>", ["p-gnd"]),
-        ("Rail bridge", "top blue rail", "<b>bottom blue rail</b>", ["p-bridge"]),
+        ("Blue rail bridge", "top blue rail", "<b>bottom blue rail</b>", ["p-bridge"]),
+        ("Red rail bridge", "top red rail", "<b>bottom red rail</b>", ["p-rbridge"]),
     ])
 
 
@@ -95,6 +99,9 @@ def add_footswitches(v, fs1_x, fs2_x):
            signal="fs_primary")
     v.wire("f1-b", "s5", C["blue"], lead((fs1_x - 10, lug_y), gap(10), f"V{Y['bb']}"),
            "FS1 lug B → bottom blue rail (ground).", ends=[(gap(10), Y["bb"])])
+    v.part("pu-fs1", "s5", "1 kΩ pull-up from j12 to the bottom red rail, stepping over the blue rail. IO21 also enables "
+           "the board's speaker amp, and that circuit's pull-down to ground (R46, R51) beats the ESP32's weak internal "
+           "pull-up, so without this FS1 reads pressed at rest.", *parts.pullup_below(12, "1k"))
     v.wire("f2-a", "s5", C["s5"], lead((fs2_x - 10, lug_y), gap(15), f"V{g16[1] + 10} Q{gap(15)},{g16[1]} {g16[0]},{g16[1]}"),
            "FS2 lug A → g16. Its jumper in h16 carries it to IO14.", ends=[g16])
     v.wire("f2-jump", "s5", C["s5"], lane(jtag_pin("MTMS"), 276, gap(16), into(gap(16), hole("h", 16))),
@@ -102,9 +109,12 @@ def add_footswitches(v, fs1_x, fs2_x):
            signal="fs_stop")
     v.wire("f2-b", "s5", C["blue"], lead((fs2_x + 10, lug_y), gap(17), f"V{Y['bb']}"),
            "FS2 lug B → bottom blue rail (ground).", ends=[(gap(17), Y["bb"])])
-    v.section("s5", "Stage 5 · Footswitches", "Lugs have no polarity. Lug B goes straight into the rail, so the doc's rows 14 and 18 aren't needed.", [
+    v.section("s5", "Stage 5 · Footswitches",
+              "Lugs have no polarity. Lug B goes straight into the rail, so the doc's rows 14 and 18 aren't needed. "
+              "FS1 needs the 1 kΩ pull-up: the board pulls IO21 low through the speaker amp's enable.", [
         ("FS1 lug A", "lead into g12 · jumper h12", "<b>IO21</b> · main header", ["fs1", "f1-a", "f1-jump"]),
         ("FS1 lug B", "lead", "<b>bottom blue rail</b>", ["fs1", "f1-b"]),
+        ("FS1 pull-up, 1 kΩ", "j12", "<b>bottom red rail</b>", ["pu-fs1"]),
         ("FS2 lug A", "lead into g16 · jumper h16", "<b>IO14</b> · JTAG MTMS", ["fs2", "f2-a", "f2-jump"]),
         ("FS2 lug B", "lead", "<b>bottom blue rail</b>", ["fs2", "f2-b"]),
     ])
@@ -155,6 +165,12 @@ def note_footswitch_lugs(v):
 def note_led(v):
     v.note("LED the right way round", LED_INSET + "<p>To be sure: meter on the diode symbol, LED out of the board. "
            "The way round that shows a number (about 1.6–2.0 for red) has the red probe on +.</p>")
+
+
+def note_rails(v):
+    v.note("Rails joined",
+           "<p>Top blue against bottom blue should beep, and so should top red against bottom red. "
+           "Only join blue to blue and red to red, never red to blue.</p>")
 
 
 def note_flash(v):
