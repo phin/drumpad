@@ -1,9 +1,11 @@
 #include "ui.h"
 
 #include <Arduino.h>
+#include <driver/i2s.h>
 #include <math.h>
 
 #include "display.h"
+#include "level_meter.h"
 #include "pins.h"
 #include "statusled.h"
 #include "volume.h"
@@ -22,12 +24,54 @@ constexpr uint32_t SMP_OVERLAY_MS = 1800;    // longer — there is a name to re
 constexpr bool LOG_POT      = true;
 constexpr int  POT_LOG_STEP = 2;  // percent of travel before it's worth a line
 
+// Bring-up aid, like the pot's: shows on serial whether LINE IN carries
+// anything, which tells a wrong input pair apart from a wrong mixer route.
+constexpr bool     LOG_INPUT_LEVEL   = true;
+constexpr float    INPUT_LOG_STEP_DB = 6.0f;
+constexpr uint32_t INPUT_LOG_MS      = 250;
+
+// The codec's I2S port (audio-tools' default port_no). Its RX and TX sides
+// have separate locks in the IDF driver, so reading here never stalls the
+// audio core's writes.
+constexpr i2s_port_t INPUT_PORT = I2S_NUM_0;
+
 portMUX_TYPE     mux = portMUX_INITIALIZER_UNLOCKED;
 UiSnapshot       shared;
 ui::VolumeSink   sink    = nullptr;
 float            pot_ema = 0.0f;
 
 float readPot() { return scaleVolume(analogRead(PIN_POT)); }
+
+int16_t    input_block[1024];  // 512 stereo frames, one DMA buffer
+LevelMeter input_meter;
+
+// Peak of everything the ADC delivered since the last frame, without waiting
+// for more. About 1800 frames arrive per 40 ms frame, so the loop is bounded.
+uint16_t drainInputPeak() {
+  uint16_t peak = 0;
+  for (int i = 0; i < 16; ++i) {
+    size_t got = 0;
+    i2s_read(INPUT_PORT, input_block, sizeof input_block, &got, 0);
+    uint16_t p = peakAbs(input_block, got / sizeof(int16_t));
+    if (p > peak) peak = p;
+    if (got < sizeof input_block) break;
+  }
+  return peak;
+}
+
+void logInputLevel(uint32_t now) {
+  static float    logged_db = LevelMeter::FLOOR_DB;
+  static uint32_t logged_ms = 0;
+  static bool     logged_clip = false;
+  bool clip = input_meter.clipped(now);
+  if (clip && !logged_clip) Serial.println("in: CLIP. Lower MONITOR_PGA_DB in main.cpp");
+  logged_clip = clip;
+  if (fabsf(input_meter.db() - logged_db) >= INPUT_LOG_STEP_DB && now - logged_ms >= INPUT_LOG_MS) {
+    logged_db = input_meter.db();
+    logged_ms = now;
+    Serial.printf("in: %3.0f dBFS\n", logged_db);
+  }
+}
 
 UiSnapshot take() {
   UiSnapshot s;
@@ -82,8 +126,13 @@ void uiTask(void*) {
       }
     }
 
-    UiSnapshot s = take();
-    s.volume     = reported;
+    input_meter.update(drainInputPeak(), now);
+    if (LOG_INPUT_LEVEL) logInputLevel(now);
+
+    UiSnapshot s  = take();
+    s.volume      = reported;
+    s.input_level = input_meter.level();
+    s.input_clip  = input_meter.clipped(now);
     if (s.sample_changed) last_sample_change = now;
 
     // Sample wins over volume: cycling a bank is the more deliberate act, and

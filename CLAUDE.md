@@ -18,8 +18,8 @@ The pads are three FSRs on the guitar, read by a PCF8575 over a 4-wire cable —
 | KEY2 | 13 | **Shares pin with SD_DATA3/CS** — drop KEY2 if SD is enabled |
 | KEY3 | 19 | **Shares pin with onboard LED5** — pressing KEY3 also lights LED5 |
 | KEY4 / KEY5 / KEY6 | 23 / 18 / 5 | |
-| Onboard LED4 | 14 | Shares the pin with JTAG MTMS and SD CLK |
-| Onboard LED5 | 19 | Shares the pin with KEY3 |
+| Onboard LED4 | 22 | VDD3V3 → R14 → LED4 → IO22, so it flickers with the OLED's SDA traffic |
+| Onboard LED5 | 19 | VDD3V3 → R76 → LED5 → IO19. Shares the pin with KEY3 |
 | SD card (SDIO/SPI) | CLK 14, CMD 15, D0 2, D1 4, D2 12, D3/CS 13 | SD_Detect on 34 via R29 |
 | KEY_AD (legacy multiplexed-keys ADC line) | 36 | Same pin as KEY1; ignore for our use |
 
@@ -55,13 +55,14 @@ Ten pins against nine needs is why there is **no SD card** (1-bit SDIO wants IO1
 - **`out.begin()` reconfigures pins.** The audio driver sets 5, 18, 19 and 23 to `INPUT_PULLUP` (its keys), 22 to `OUTPUT` (its LED), 12 to `INPUT_PULLUP` and 21 to `OUTPUT HIGH` (amp enable). By default it would also start the SD card over SPI on 13/14/15/2; `cfg.sd_active = false` stops that. Claim every pedal pin after `out.begin()`.
 - **IO5, IO19, IO23 and IO18 each carry an onboard key** (KEY6, KEY3–KEY5) through a series resistor, with a capacitor to GND on the key side. The schematic's KEYS block prints no values. If the OLED scan finds nothing, suspect the network on IO5. In `env:guitar`, pressing KEY4 or KEY5 stalls the guitar bus.
 - **GPIO 12 is output-only in practice.** Flash-voltage strapping pin: must read LOW at boot. An LED cathode-to-GND can't pull it up, but a switch pull-up or a pot would, and the board wouldn't start.
-- **GPIO 21 is the codec's PA enable**, set as `OUTPUT HIGH` by `out.begin()`, so FS1 is claimed after it. Reclaiming it as an input leaves the unused speaker amps statically enabled. Using it as an input rather than an LED output is deliberate — blinking there would switch the amps at the blink rate. The volume path never touches GPIO 21; an old theory that a volume of 0 re-claims it was checked against the driver and is false.
+- **GPIO 21 is the codec's PA enable**, set as `OUTPUT HIGH` by `out.begin()`, so FS1 is claimed after it. On the board it runs through R46 to the amps' CTRL node, which **R51 pulls to ground**. That beats the ESP32's ~45 kΩ internal pull-up, so FS1 reads pressed or half-pressed at rest. Found on the bench, 2026-12-06: phantom taps at boot, and stomps that needed doing twice. FS1 needs a **1 kΩ pull-up** from its breadboard row to 3V3, and `setup()` warns if IO21 reads low at boot. With the pull-up fitted, the unused speaker amps sit statically enabled. Using it as an input rather than an LED output is deliberate — blinking there would switch the amps at the blink rate. The volume path never touches GPIO 21; an old theory that a volume of 0 re-claims it was checked against the driver and is false.
 - **The pot is on ADC2**, which only works because WiFi is never enabled.
-- **GPIO 14 has onboard LED4** — fine for a switch input (it lights while pressed), which is why the pot went to 13 instead.
+- **GPIO 14 is the SD card's CLK**, through R26, with R33 pulling it to 3V3. That pull-up makes FS2 solid at rest, but would load a pot wiper, which is why the pot went to 13. LED4 is not on IO14: it's on IO22.
+- **GPIO 13's JTAG pin has R15 to ground** (JT_MTCK, the board side of DIP switch 4). It sits across the lower half of the pot, so the volume curve sags in the middle. The value isn't printed.
 
 ### Free indicators
 
-Onboard **LED4** (GPIO 14) lights while FS2 is held. In `env:buttons`, onboard **LED5** (GPIO 19) lights on every kick hit and onboard KEY3/KEY4/KEY5 parallel pads 1/2/3, so that build is testable on the bare board. In `env:guitar`, IO19 is unused. The LEDs by the USB socket belong to the battery-charger chip, not the ESP32.
+Onboard **LED4** sits on GPIO 22, the OLED's SDA, so it flickers with display traffic. In `env:buttons`, onboard **LED5** (GPIO 19) lights on every kick hit and onboard KEY3/KEY4/KEY5 parallel pads 1/2/3, so that build is testable on the bare board. In `env:guitar`, IO19 is unused. The LEDs by the USB socket belong to the battery-charger chip, not the ESP32.
 
 ### Two footswitches, five functions
 
@@ -120,9 +121,11 @@ The breadboard is drawn as Phin's is: rows 1–30 left to right; top rails from 
 | `src/display.{h,cpp}` | SSD1306 rendering |
 | `src/statusled.{h,cpp}`, `led_pattern.{h,cpp}` | The LED pin, and the pattern as a pure function |
 | `src/volume.h` | Pot counts → codec volume |
+| `src/codec_monitor.{h,cpp}` | The ES8388 register writes that route LINE IN into the output mixers |
+| `src/level_meter.{h,cpp}` | Block peak → the OLED's input meter, with fall and clip hold |
 | `src/uistate.h` | `UiSnapshot`, the audio-core → UI-core payload |
 
-**Logic is kept hardware-free so it can be tested.** `press`, `looper`, `guitar_pads`, `i2c_bitbang`, `led_pattern`, `sample_names` and `volume.h` include no Arduino headers; `env:native` compiles them and `test/` covers them. Anything touching Arduino, LittleFS or a GPIO stays in a thin wrapper (`buttons`, `loop_store`, `pads_*`, `statusled`, `samples`). Keep new logic on the pure side.
+**Logic is kept hardware-free so it can be tested.** `press`, `looper`, `guitar_pads`, `i2c_bitbang`, `led_pattern`, `sample_names`, `codec_monitor`, `level_meter` and `volume.h` include no Arduino headers; `env:native` compiles them and `test/` covers them. Anything touching Arduino, LittleFS or a GPIO stays in a thin wrapper (`buttons`, `loop_store`, `pads_*`, `statusled`, `samples`). Keep new logic on the pure side.
 
 Audio chain:
 
@@ -170,19 +173,19 @@ Event-log looper: pads log MIDI-style `DrumEvent`s and `tick()` retriggers the W
 
 ```
 Empty ──FS1──▶ Recording ──FS1──▶ Playing ──FS1──▶ Overdubbing ──FS1──▶ Playing …
-                                    │ ▲                  │
-                                FS2 │                FS2 │
-                                    ▼ │                  ▼ │
-                                  Stopped              Stopped
+                   │                │ ▲                  │
+               FS2 │            FS2 │                FS2 │
+                   ▼                ▼ │                  ▼ │
+                Stopped           Stopped              Stopped
 Any state ──FS2 held 600ms──▶ Empty
 ```
 
 | Switch | GPIO | Short press | Long press (600 ms) |
 |---|---|---|---|
 | FS1 | 21 | Cycle Empty→Rec→Play→Overdub→Play… | Undo newest overdub layer |
-| FS2 | 14 | Play/Stop toggle (no-op when Empty) | Clear to Empty |
+| FS2 | 14 | Play/Stop toggle; ends the take while Recording (no-op when Empty) | Clear to Empty |
 
-**Transport.** Rec→Play and Stop→Play start the pass from the top. Overdub→Play keeps the playhead running, so ending an overdub doesn't jump the groove. Overdub→Play and Overdub→Stop both mark the loop dirty so the pass is saved.
+**Transport.** Rec→Play and Stop→Play start the pass from the top. Rec→Stop (FS2 during the first take) sets the length and keeps the take, stopped, instead of ignoring the stomp. Overdub→Play keeps the playhead running, so ending an overdub doesn't jump the groove. Overdub→Play and Overdub→Stop both mark the loop dirty so the pass is saved.
 
 **Timing.** Time comes in as arguments (`main.cpp` passes `millis()`), so the looper runs unchanged in tests. Event offsets live in `(0, length]`: the downbeat is stored as `length`, not 0, so it falls inside the `(previous, now]` window that closes each pass. A restart owes the downbeat on the next tick. An overdub hit is stamped at the playhead the last tick reached, so it replays from the next pass instead of echoing straight back. A stall longer than a whole loop skips what it missed rather than bursting it out.
 
@@ -194,7 +197,7 @@ Drum re-triggers from `tick()` use `triggerPad(pad, log_to_loop=false, now)` so 
 
 **Buffers.** The event log is a fixed `DrumEvent[1024]` in SRAM (~8 KB), appended and NOT sorted, so `tick()` does a full linear scan per window — N is small. There is no audio buffer: an unused 2.6 MB PSRAM allocation was removed. Add one back when audio looping is built.
 
-**To add audio looping:** switch to `RXTX_MODE` with `cfg.input_device = ADC_INPUT_LINE2`, feed line-in PCM into a `Looper::writeInput`, and mix loop audio + live input + drum WAVs through `OutputMixer<int16_t>` (audio-tools `CoreAudio/AudioOutput.h`). Reference: `streams-audiokit-ram-audiokit.ino` in the library's examples. It will need a sample-count clock so audio and events stay phase-locked.
+**To add audio looping:** the codec already runs `RXTX_MODE` with LINE IN on the ADC (see **Guitar monitor and input meter**). Feed that PCM into a `Looper::writeInput`, and mix loop audio + live input + drum WAVs through `OutputMixer<int16_t>` (audio-tools `CoreAudio/AudioOutput.h`). Reference: `streams-audiokit-ram-audiokit.ino` in the library's examples. It will need a sample-count clock so audio and events stay phase-locked.
 
 ### Persistence
 
@@ -227,6 +230,24 @@ State transitions set a dirty flag rather than writing inline; `loop()` calls `t
 The pedal stays fully playable if the panel doesn't ACK — `display::begin()` returns false and `render()` becomes a no-op rather than halting.
 
 The SSD1306 is constructed with 400 kHz both during and after transfers. Its default restores 100 kHz after every frame, re-clocking `Wire1` twice per frame.
+
+## Guitar monitor and input meter
+
+The guitar on LINE IN is always audible. The codec mixes it with the drums in its **analog** path: LINE IN → PGA → output mixer → headphone amp. It never passes through the ESP32, so it adds no latency and the ~70 ms I2S queue doesn't apply to it. The output volume registers (0x2E–0x31) sit after the mixer, so the pot sets drums and guitar together.
+
+- **No driver API exists for this.** `startGuitarMonitor()` in `main.cpp` writes the registers from `monitorWrites()` (`codec_monitor.cpp`) with `es8388_write_reg()`, after `out.begin()`, and reads each one back.
+- **Why LINE IN used to be silent:** the driver's setup routes only the DAC into the mixers (0x27/0x2A = 0x90). Its own line-in branch writes 0x50, which would drop the DAC, and it's unreachable anyway.
+- **Register meanings:**
+  - 0x26 = 0x1B: both mixers take the PGA. This value comes from the Linux es8328 driver, not the ES8388 datasheet.
+  - 0x27/0x2A = 0xD0: DAC and input both into the mixer, input at 0 dB.
+  - 0x0A picks the PGA's input: 0x50 for LIN2, 0x00 for LIN1.
+  - 0x09 is the PGA gain, 3 dB per step.
+  - 0x03 = 0x09 keeps the mic bias off. The RXTX start-up turns it on.
+- **Which input pair:** the schematic shows only the module's LINEINL/LINEINR pins, and library comments conflict about LIN1 vs LIN2. `MONITOR_INPUT` in `main.cpp` is LIN2; flip it if the meter stays flat while the guitar plays.
+- **Gain:** `MONITOR_PGA_DB` sets it. The meter's clip lamp (and an `in: CLIP` log line) say when to lower it.
+- **A mono TS plug** grounds the right input, so the guitar is on the left channel only. That's the channel the ¼″ output takes.
+
+The codec runs **full duplex** (`RXTX_MODE`, DIN on GPIO 35), only so the ADC can feed the meter. The UI task on core 0 drains the RX side every frame with a zero-timeout `i2s_read()` on port 0. The IDF driver locks RX and TX separately, so this never stalls the audio core's writes. `LevelMeter` turns each frame's peak into a 48 dB bar with an instant rise, a 24 dB/s fall and a 1 s clip hold. The display draws it in the rightmost 3 px column, and everything else stays left of x = 123. `LOG_INPUT_LEVEL` prints the level on serial in 6 dB steps.
 
 ## FSR pads and the velocity path
 

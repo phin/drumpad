@@ -713,7 +713,7 @@ ffmpeg -i in.wav -ac 1 -ar 44100 -c:a pcm_s16le out.wav
 | **Hold a pad** 600 ms | Next sample in that pad's bank, auditioned |
 | **FS1** tap | `READY → REC → PLAY → DUB → PLAY …` |
 | **FS1** hold 600 ms | Undo the newest overdub layer |
-| **FS2** tap | Stop / resume |
+| **FS2** tap | Stop / resume. While recording, it ends the take and stops |
 | **FS2** hold 600 ms | Clear back to `READY`, and delete the saved loop |
 | Turn the pot | Output volume; OLED shows `VOL nn%` for 1.2 s. Fully down is the codec's quietest step, about −45 dB — not silence |
 

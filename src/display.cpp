@@ -12,6 +12,14 @@ namespace {
 constexpr int W = 128;
 constexpr int H = 32;
 
+// The guitar input meter owns the right edge: a 3 px column with a 2 px clip
+// lamp on top. Everything else stays left of it.
+constexpr int METER_W   = 3;
+constexpr int METER_X   = W - METER_W;
+constexpr int CONTENT_W = METER_X - 2;
+constexpr int LAMP_H    = 2;
+constexpr int BAR_TOP   = LAMP_H + 1;
+
 // 400 kHz both during and after each transfer. The library's default restores
 // 100 kHz after every frame, which re-clocks the bus twice per frame for nothing.
 Adafruit_SSD1306 oled(W, H, &Wire1, /*rst_pin=*/-1, /*clkDuring=*/400000, /*clkAfter=*/400000);
@@ -52,9 +60,19 @@ const char* stateLabel(LoopState s) {
 void drawBar(float fraction) {
   if (fraction < 0.0f) fraction = 0.0f;
   if (fraction > 1.0f) fraction = 1.0f;
-  oled.drawRect(0, 26, W, 6, SSD1306_WHITE);
-  int fill = (int)((W - 2) * fraction);
+  oled.drawRect(0, 26, CONTENT_W, 6, SSD1306_WHITE);
+  int fill = (int)((CONTENT_W - 2) * fraction);
   if (fill > 0) oled.fillRect(1, 27, fill, 4, SSD1306_WHITE);
+}
+
+void drawInputMeter(float level, bool clip) {
+  if (level < 0.0f) level = 0.0f;
+  if (level > 1.0f) level = 1.0f;
+  // Clear the column first: a long sample name may have run into it.
+  oled.fillRect(CONTENT_W, 0, W - CONTENT_W, H, SSD1306_BLACK);
+  if (clip) oled.fillRect(METER_X, 0, METER_W, LAMP_H, SSD1306_WHITE);
+  int fill = (int)((H - BAR_TOP) * level + 0.5f);
+  if (fill > 0) oled.fillRect(METER_X, H - fill, METER_W, fill, SSD1306_WHITE);
 }
 
 }  // namespace
@@ -137,5 +155,6 @@ void display::render(const UiSnapshot& s, Overlay overlay) {
       break;
   }
 
+  drawInputMeter(s.input_level, s.input_clip);
   oled.display();
 }

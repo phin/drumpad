@@ -22,4 +22,9 @@ struct UiSnapshot {
   uint8_t     sample_index   = 0;
   uint8_t     sample_count   = 0;
   bool        sample_changed = false;  // accumulates like pad_hits
+
+  // Filled in on the UI core, which reads the codec's input itself; the audio
+  // core never sets these.
+  float input_level = 0.0f;  // 0..1, dB scale
+  bool  input_clip  = false;
 };

@@ -7,6 +7,7 @@
 #include "AudioBoard.h"
 
 #include "buttons.h"
+#include "codec_monitor.h"
 #include "loop_store.h"
 #include "looper.h"
 #include "pads.h"
@@ -15,6 +16,11 @@
 #include "ui.h"
 
 constexpr uint16_t LONG_PRESS_MS = 600;
+
+// The guitar on LINE IN is always heard, mixed with the drums in the codec's
+// analog path: no added latency, and the pot sets both. See codec_monitor.h.
+constexpr LineInput MONITOR_INPUT  = LineInput::Line2;
+constexpr int       MONITOR_PGA_DB = 6;  // input gain; the OLED meter shows clipping
 
 // Bring-up aid: name every input event on serial. Pad hits are otherwise
 // silent, which makes "the wiring is dead" and "there is simply no log line"
@@ -51,6 +57,24 @@ int     last_pad             = 0;  // which bank a pad-hold cycles
 // Handed to the UI core, which keeps every blocking peripheral call off the
 // audio core.
 void setCodecVolume(float v) { out.setVolume(v); }
+
+// Routes LINE IN into the output mixers. Each register is read back, since a
+// write the codec didn't take would otherwise just sound like a dead input.
+void startGuitarMonitor() {
+  CodecWrite writes[MONITOR_WRITES];
+  int n = monitorWrites(MONITOR_INPUT, MONITOR_PGA_DB, writes, MONITOR_WRITES);
+  for (int i = 0; i < n; ++i) {
+    uint8_t back = 0;
+    if (es8388_write_reg(writes[i].reg, writes[i].value) != 0 ||
+        es8388_read_reg(writes[i].reg, &back) != 0 || back != writes[i].value) {
+      Serial.printf("pedal: guitar monitor FAILED at codec reg 0x%02X (wrote 0x%02X, read 0x%02X)\n",
+                    writes[i].reg, writes[i].value, back);
+      return;
+    }
+  }
+  Serial.printf("pedal: guitar monitor on, LINE IN via %s, input gain +%d dB\n",
+                MONITOR_INPUT == LineInput::Line1 ? "LIN1" : "LIN2", MONITOR_PGA_DB / 3 * 3);
+}
 
 void play(int pad) {
   if (audio_file) audio_file.close();
@@ -146,8 +170,11 @@ void setup() {
 
   samples::begin(PAD_NAMES, pads::COUNT);
 
-  auto cfg = out.defaultConfig(TX_MODE);
+  // Full duplex: the ADC side feeds the OLED's input meter. The guitar reaches
+  // the output through the codec's analog mixer, not through these samples.
+  auto cfg = out.defaultConfig(RXTX_MODE);
   cfg.copyFrom(info);
+  cfg.input_device = MONITOR_INPUT == LineInput::Line1 ? ADC_INPUT_LINE1 : ADC_INPUT_LINE2;
   // The driver would otherwise start the board's SD card over SPI on GPIO
   // 13/14/15 — the pot, FS2 and the spare. There is no card.
   cfg.sd_active = false;
@@ -155,6 +182,7 @@ void setup() {
     Serial.println("pedal: codec init FAILED");
     while (true) delay(1000);
   }
+  startGuitarMonitor();
 
   // Mono in, stereo out. The decoder re-notifies this on every file, so the
   // "from" side follows whatever is actually playing.
@@ -172,6 +200,11 @@ void setup() {
   // press edge (a punch-in must land under the foot) and still reports a hold.
   fs_primary.begin(PIN_FS_PRIMARY, true, PressMode::InstantLong, LONG_PRESS_MS);
   fs_stop.begin(PIN_FS_STOP, true, PressMode::ShortLong, LONG_PRESS_MS);
+  if (digitalRead(PIN_FS_PRIMARY) == LOW) {
+    // The board pulls IO21 down (R51, on the speaker-amp enable), which beats
+    // the internal pull-up. Without the 1 kΩ pull-up FS1 reads pressed at rest.
+    Serial.println("pedal: FS1 (IO21) reads pressed at boot. Fit its 1 kΩ pull-up, or let go of it");
+  }
 
   store.load(looper);  // comes back Stopped, or stays Empty
 

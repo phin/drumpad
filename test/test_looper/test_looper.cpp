@@ -187,13 +187,39 @@ void test_stop_then_play_restarts_from_the_top() {
   TEST_ASSERT_EQUAL_UINT32(0, L.positionMs());
 }
 
-void test_play_stop_does_nothing_while_empty_or_recording() {
+void test_play_stop_does_nothing_while_empty() {
   L = Looper();
   L.onPlayStopPress(1000);
   TEST_ASSERT_EQUAL_STRING("Empty", L.stateName());
-  L.onPrimaryPress(1000);
-  L.onPlayStopPress(1500);
-  TEST_ASSERT_EQUAL_STRING("Recording", L.stateName());
+  TEST_ASSERT_FALSE(L.takeDirty());
+}
+
+void test_stop_while_recording_keeps_the_take_stopped() {
+  L = Looper();
+  L.onPrimaryPress(10000);
+  L.onDrumHit(1, 10000);  // on the downbeat
+  L.onDrumHit(2, 10300);
+  L.onPlayStopPress(11000);
+  TEST_ASSERT_EQUAL_STRING("Stopped", L.stateName());
+  TEST_ASSERT_EQUAL_UINT32(1000, L.lengthMs());
+  TEST_ASSERT_TRUE(L.takeDirty());
+  TEST_ASSERT_EQUAL_INT(0, tickPads(11500));  // stopped: silent
+
+  uint8_t pads[4];
+  L.onPlayStopPress(20000);
+  TEST_ASSERT_EQUAL_STRING("Playing", L.stateName());
+  TEST_ASSERT_EQUAL_INT(1, tickPads(20000, pads));  // the downbeat hit, right away
+  TEST_ASSERT_EQUAL_UINT8(1, pads[0]);
+  TEST_ASSERT_EQUAL_INT(1, tickPads(20300, pads));
+  TEST_ASSERT_EQUAL_UINT8(2, pads[0]);
+}
+
+void test_stop_on_the_first_millisecond_of_a_take_still_gives_a_length() {
+  L = Looper();
+  L.onPrimaryPress(5000);
+  L.onPlayStopPress(5000);
+  TEST_ASSERT_EQUAL_STRING("Stopped", L.stateName());
+  TEST_ASSERT_EQUAL_UINT32(1, L.lengthMs());
 }
 
 void test_mute_keeps_time_and_unmute_lands_on_the_beat() {
@@ -306,7 +332,9 @@ int main() {
   RUN_TEST(test_leaving_an_overdub_keeps_the_playhead_running);
   RUN_TEST(test_stopping_an_overdub_keeps_the_pass);
   RUN_TEST(test_stop_then_play_restarts_from_the_top);
-  RUN_TEST(test_play_stop_does_nothing_while_empty_or_recording);
+  RUN_TEST(test_play_stop_does_nothing_while_empty);
+  RUN_TEST(test_stop_while_recording_keeps_the_take_stopped);
+  RUN_TEST(test_stop_on_the_first_millisecond_of_a_take_still_gives_a_length);
   RUN_TEST(test_mute_keeps_time_and_unmute_lands_on_the_beat);
   RUN_TEST(test_undo_refuses_to_drop_the_first_pass);
   RUN_TEST(test_undo_lifts_overdub_passes_newest_first);
