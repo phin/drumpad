@@ -96,7 +96,7 @@ The repo is public (github.com/phin/drumpad). Never commit keys or secrets.
 
 The tests in `tools/wiring_map/tests/` check that every lead lands in a real hole and no hole takes two leads, that every wire lands on a real header pin, that each version's pins agree with `src/pins.h`, and that the committed HTML is up to date.
 
-`python3 tools/wiring_map/screenshots.py` (needs Chrome and Pillow) renders `docs/images/wiring-<version>.png`, which `README.md` and pull requests show. Refresh them whenever the wiring changes.
+`python3 tools/wiring_map/screenshots.py` (needs Chrome and Pillow) renders `docs/images/wiring-<version>.png`, which `README.md` and pull requests show. `python3 tools/wiring_map/print_sheet.py` (needs Chrome) renders `docs/wiring-<version>.pdf`: the drawing on page 1 and the connection list with tick boxes on page 2, on a 210 × 279.4 mm page that fits A4 and Letter. Both share `chrome.py`. Refresh the images and PDFs whenever the wiring changes, and check each PDF is still two pages.
 
 The ESP32 board is drawn turned 180° from how it reads (POWER right, PHONES left) so both headers sit on the bottom edge facing the breadboard, as Phin places it. Held normally the main header is top right and JTAG top left. Turned round, the main header's GPIO row is the back row and the power row the front; jumpers from the back row exit between front-row pins (`exit_left`/`exit_right` in `geometry.py`).
 

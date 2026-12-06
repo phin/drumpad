@@ -108,6 +108,8 @@ The board breaks out only ten usable pins, which is why there's one LED colour a
 - Show one build stage at a time.
 - Tick off each connection as you check it.
 
+**To print it:** [`docs/wiring-guitar.pdf`](docs/wiring-guitar.pdf) and [`docs/wiring-buttons.pdf`](docs/wiring-buttons.pdf). Each is two pages: the drawing, then every connection with a tick box. The pages fit both A4 and US Letter at 100%.
+
 Step-by-step instructions, with continuity tests and what each stage should print, are in [`docs/wiring.md`](docs/wiring.md).
 
 ### FSR guitar unit (default)
@@ -167,7 +169,7 @@ The `vfs_api.cpp ... does not exist` lines in between are harmless. They come fr
 
 ```bash
 pio test -e native                               # firmware logic, 83 tests, runs on your computer
-python3 -m unittest discover tools/wiring_map    # wiring map, 47 tests, Python stdlib only
+python3 -m unittest discover tools/wiring_map    # wiring map, 59 tests, Python stdlib only
 ```
 
 The **firmware tests** cover:
@@ -183,6 +185,7 @@ The **wiring map tests** check that:
 - no hole or header pin is used twice
 - the map's pins match `src/pins.h`
 - the committed map is up to date
+- the print sheets carry the whole drawing and every connection
 
 ## Project layout
 
@@ -199,8 +202,8 @@ src/                 firmware
   led_pattern.*, sample_names.*, volume.h        ┘
   loop_store.*, samples.*, buttons.*, statusled.*, ui.*, display.*
 test/                firmware unit tests (env:native)
-tools/wiring_map/    generator for docs/wiring-map.html, its tests, screenshots.py
-docs/                wiring guide, interactive map, screenshots, board schematic
+tools/wiring_map/    generator for docs/wiring-map.html, its tests, screenshots.py, print_sheet.py
+docs/                wiring guide, interactive map, print sheets, screenshots, board schematic
 ```
 
 ## Known issues
@@ -215,11 +218,12 @@ docs/                wiring guide, interactive map, screenshots, board schematic
 
 - Work on a branch and open a pull request.
 - Run both test suites before pushing.
-- If you change the wiring, rebuild the map and refresh the screenshots:
+- If you change the wiring, rebuild the map, then refresh the screenshots and print sheets:
 
   ```bash
   python3 tools/wiring_map/build.py
   python3 tools/wiring_map/screenshots.py   # needs Google Chrome and Pillow
+  python3 tools/wiring_map/print_sheet.py   # needs Google Chrome
   ```
 
 - Never commit keys, tokens or other secrets. The repository is public.

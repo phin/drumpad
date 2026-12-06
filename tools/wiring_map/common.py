@@ -144,7 +144,7 @@ LED_INSET = '''<svg viewBox="0 0 300 150" role="img" aria-label="LED legs: the l
 
 
 def note_dip(v):
-    v.note("DIP switches", "<p>1, 2, 3 OFF · 4, 5 ON. Go by the numbers printed on the block, not by which end looks like the start.</p>")
+    v.note("DIP switches", "<p><b>1, 2, 3 OFF · 4, 5 ON.</b> Go by the numbers printed on the block, not by which end looks like the start.</p>")
 
 
 def note_footswitch_lugs(v):

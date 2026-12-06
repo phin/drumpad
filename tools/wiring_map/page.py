@@ -3,6 +3,10 @@
 import json
 from html import escape
 
+CAPTION = ("Top view, not to scale. The OLED is see-through because it sits over rows 1–5. "
+           "The pot and LED are drawn lifted so their holes stay visible. Header positions on the boards are "
+           "approximate, so match pins by their printed labels. Gold pins are the ones in use.")
+
 STYLE = """
 /* Layout: version tabs, then per version a bench-mat figure, and below it the checklist beside the pre-power notes. */
 :root {
@@ -240,7 +244,7 @@ def _version(v, svg, first):
 {svg}
     </svg></div>
     <div class="info" aria-live="polite"><span class="hint">Tap or hover a wire to see both ends.</span></div>
-    <figcaption>Top view, not to scale. The OLED is see-through because it sits over rows 1–5. The pot and LED are drawn lifted so their holes stay visible. Header positions on the boards are approximate, so match pins by their printed labels. Gold pins are the ones in use.</figcaption>
+    <figcaption>{CAPTION}</figcaption>
   </figure>
   <div class="lower">
     <div>
