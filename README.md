@@ -72,14 +72,15 @@ The pedal still works if the OLED is missing.
 | B10k potentiometer | Linear taper is right here: the codec's volume steps are already in dB |
 | LED + 220 Ω resistor | Single colour |
 | 2 momentary footswitches | SPST, or a momentary 3PDT. Latching switches won't work |
+| 1 kΩ resistor | FS1 pull-up. The board pulls FS1's pin low through the speaker-amp enable, which beats the ESP32's own pull-up |
 | PCF8575 16-bit I/O expander module | On the guitar, address 0x20 with A0–A2 to GND |
 | 3 FSRs | One per pad. Don't solder to their tails: heat melts them |
-| 2 × 2.2 kΩ resistors | Pull-ups for the guitar cable's two data lines |
+| 2 × 2.2–5.6 kΩ resistors | Pull-ups for the guitar cable's two data lines. 2.2 kΩ is the design value; not 1 kΩ, which is too strong for I²C |
 | 4-conductor cable | Guitar to pedal: SDA, SCL, 3V3, GND. A TRRS cable works |
 | ¼″ mono jack + a 3.5 mm stereo cable to cut | The output to the amp |
 | Breadboard, jumpers, micro-USB data cable, 5 V USB supply | |
 
-The **buttons build** swaps the PCF8575, the FSRs, the pull-ups and the cable for three tact switches on the breadboard.
+The **buttons build** swaps the PCF8575, the FSRs, the I²C pull-ups and the cable for three tact switches on the breadboard. It keeps the FS1 pull-up.
 
 ### Board setup
 
@@ -116,13 +117,13 @@ Step-by-step instructions, with continuity tests and what each stage should prin
 
 ![Wiring of the FSR guitar unit](docs/images/wiring-guitar.png)
 
-The breadboard keeps the OLED, pot, LED and footswitch junctions. The guitar's cable lands on rows 18 (SDA) and 23 (SCL), with a 2.2 kΩ pull-up on each, plus the rails. On the guitar, each FSR runs from P00, P01 or P02 to GND. The output is a 3.5 mm plug in the board's PHONES jack, cut and soldered to a ¼″ jack: tip to T, shield to S, and the ring taped off.
+The breadboard keeps the OLED, pot, LED and footswitch junctions, with a 1 kΩ pull-up from FS1's row to the bottom red rail. The guitar's cable lands on rows 18 (SDA) and 23 (SCL), with a 2.2 kΩ pull-up on each, plus the rails. On the guitar, each FSR runs from P00, P01 or P02 to GND. The output is a 3.5 mm plug in the board's PHONES jack, cut and soldered to a ¼″ jack: tip to T, shield to S, and the ring taped off.
 
 ### Breadboard with button pads
 
 ![Wiring of the breadboard build with three tact-switch pads](docs/images/wiring-buttons.png)
 
-The same board and footswitches, with three tact switches straddling the breadboard's centre gap as pads.
+The same board, footswitches and FS1 pull-up, with three tact switches straddling the breadboard's centre gap as pads.
 
 The ESP32 board is turned 180° so both headers face the breadboard: POWER on the right, PHONES on the left. Turned that way the headers read backwards, so the wiring guide lists their pin order. The breadboard is drawn with rows 1–30 left to right. From the top edge, the rails run − then +; at the bottom, − then + along the very edge.
 
