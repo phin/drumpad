@@ -75,6 +75,7 @@ public:
 
 private:
   void enterRecording(uint32_t now_ms);
+  void closeTake(uint32_t now_ms);  // sets the length; state is the caller's
   void finishRecording(uint32_t now_ms);
   void restartPlaying(uint32_t now_ms);
   void enterOverdubbing();

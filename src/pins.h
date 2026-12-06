@@ -47,12 +47,17 @@ constexpr uint8_t GUITAR_ADDR    = 0x20;  // PCF8575, A0–A2 to GND
 constexpr uint8_t GUITAR_PAD_BITS[3] = {0, 1, 2};  // P00 kick, P01 snare, P02 hat
 
 // Footswitches, internal pull-ups, press reads LOW.
+// FS1's pin is also the amp enable (ShutDown → R46 → amp CTRL), which R51
+// pulls to ground harder than the internal pull-up can lift it. FS1 needs a
+// 1 kΩ pull-up to 3V3 on the breadboard, or it reads pressed at rest.
+// FS2's pin is the SD clock, already pulled up by R33 through R26.
 constexpr int PIN_FS_PRIMARY = 21;  // Amplifier ShutDown — claim after out.begin()
-constexpr int PIN_FS_STOP    = 14;  // JTAG. Onboard LED4 lights while pressed
+constexpr int PIN_FS_STOP    = 14;  // JTAG MTMS, SD CLK
 
 // Volume pot. ADC2_CH4 — usable only because WiFi is never enabled, which is a
-// hard project constraint. IO14 is the other reachable ADC2 pin but onboard
-// LED4 hangs off it and would load the wiper.
+// hard project constraint. The JTAG pin has R15 to ground on the board, which
+// sags the middle of the curve. IO14 is the other reachable ADC2 pin, but its
+// SD-clock pull-up would load the wiper harder.
 constexpr int PIN_POT = 13;
 
 // Single-colour status LED. GPIO 12 is the flash-voltage strapping pin and

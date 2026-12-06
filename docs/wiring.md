@@ -19,13 +19,13 @@ Stage 3 differs.
 | **`guitar`** — default | `pio run -t upload` | three FSRs on the guitar, read by a PCF8575 over a 4-wire cable |
 | **`buttons`** | `pio run -e buttons -t upload` | three tact switches on the breadboard, paralleling onboard KEY3/KEY4/KEY5 |
 
-**Guitar build parts:** OLED, 10k pot, LED + 220 Ω, two momentary footswitches,
-a PCF8575 module, 3 FSRs, 2 × 2.2 kΩ, a 4-conductor cable, a 1/4" output jack
-and a 3.5 mm stereo cable to cut.
+**Guitar build parts:** OLED, B10k pot (10 kΩ linear), LED + 220 Ω, two momentary footswitches,
+a 1 kΩ pull-up for FS1, a PCF8575 module, 3 FSRs, 2 × 2.2 kΩ, a 4-conductor
+cable, a 1/4" output jack and a 3.5 mm stereo cable to cut.
 
-**Buttons build parts:** OLED, 10k pot, LED + 220 Ω, two momentary
-footswitches, three 4-pin tact switches. Headphones are enough to hear it; the
-1/4" output works with either build.
+**Buttons build parts:** OLED, B10k pot (10 kΩ linear), LED + 220 Ω, two momentary
+footswitches, a 1 kΩ pull-up for FS1, three 4-pin tact switches. Headphones are
+enough to hear it; the 1/4" output works with either build.
 
 ---
 
@@ -59,7 +59,7 @@ see [Why there's no SD card](#why-theres-no-sd-card).
 | **Pad 2** — snare, buttons build | 23 | main | KEY4 |
 | **Pad 3** — hat, buttons build | 18 | main | KEY5 |
 | **FS1** — REC/PLAY, hold UNDO | 21 | main | amp enable — claimed after codec init |
-| **FS2** — STOP, hold CLEAR | 14 | JTAG | onboard LED4 lights while pressed |
+| **FS2** — STOP, hold CLEAR | 14 | JTAG | pulled up on the board through the SD CLK network |
 | **Pot** — volume | 13 | JTAG | ADC2_CH4 · needs S4 ON |
 | **Status LED** | 12 | JTAG | output-only pin, single colour |
 | *spare* | 15 | JTAG | 3rd footswitch (restores MUTE) or 2nd LED colour |
@@ -110,7 +110,7 @@ flowchart LR
     MCU -- "IO23 · KEY4" --> BT2
     MCU -- "IO18 · KEY5" --> BT3
 
-    subgraph FSW["Footswitches · SPST momentary · no resistors"]
+    subgraph FSW["Footswitches · SPST momentary · 1k pull-up on FS1"]
         direction LR
         FS1["FS1<br/>REC/PLAY · hold UNDO"]
         FS2["FS2<br/>STOP · hold CLEAR"]
@@ -191,7 +191,9 @@ collide, so nothing has to be moved later — each one only adds.
 **The rails.** Top pair, from the edge inward: **blue (−)**, then **red (+)**.
 Bottom pair: **blue (−)** on top, **red (+)** at the very bottom. The board's
 3V3 and GND land on the top pair. Pads and footswitches ground on the bottom
-blue rail, which is why the two blue rails are joined.
+blue rail, which is why the two blue rails are joined. FS1's pull-up, and in
+the guitar build the cable, take 3V3 from the bottom red rail, so the two red
+rails are joined too.
 
 #### Turn the board round first
 
@@ -218,10 +220,11 @@ Jumpers from the back row slip down between the front-row pins.
 | Power | ESP32 **`3V3`** — main header, front row, left end | **top red** rail |
 | Ground | ESP32 **`GND`** — main header, front row, right end | **top blue** rail |
 | Ground bridge | **top blue** rail, right-hand end | **bottom blue** rail |
+| Power bridge | **top red** rail, right-hand end | **bottom red** rail |
 
 ✅ **Check, unpowered:** continuity between the top and bottom blue rails
-beeps. Red against blue must not give a steady beep — a short chirp as the
-board's capacitors charge is fine.
+beeps, and so does top red against bottom red. Red against blue must not give
+a steady beep — a short chirp as the board's capacitors charge is fine.
 
 ---
 
@@ -259,7 +262,15 @@ the same holes.
 | Outer leg | `a10` | `b10` | **top blue** rail |
 
 ✅ **Confirm:** `pot: raw nnnn/4095` sweeps roughly 0→4095 end to end and the
-OLED flashes `VOL nn%`. In the buttons build, onboard **KEY3/KEY4/KEY5** now
+OLED flashes `VOL nn%`. The middle of the sweep may read a little low, because
+the board has R15 from MTCK to ground; the ends still reach 0 and 4095.
+
+⚠️ **Panel pot legs grip a breadboard badly.** If the reading sits at 0, or
+jumps around until you press on the pot, a leg isn't making contact: found on
+the bench, 2026-12-06. Solder a short wire to each leg and plug the wires in
+instead.
+
+In the buttons build, onboard **KEY3/KEY4/KEY5** now
 make sound in headphones.
 
 ---
@@ -302,11 +313,17 @@ are — they now carry the guitar bus.
 | SCL jumper | `a23` | ESP32 **IO18** — main |
 | 2.2 kΩ pull-up, bands red-red-red | `b18` | **top red** rail |
 | 2.2 kΩ pull-up, bands red-red-red | `b23` | **top red** rail |
-| Red rail bridge | **top red** rail, right-hand end | **bottom red** rail |
 | Cable SDA | `e18` | PCF8575 **SDA** |
 | Cable SCL | `e23` | PCF8575 **SCL** |
 | Cable 3V3 | **bottom red** rail | PCF8575 **VCC** |
 | Cable GND | **bottom blue** rail | PCF8575 **GND** |
+
+The cable's 3V3 comes from the bottom red rail, which the power bridge in
+[the board connections](#the-board-connections-done-once) already feeds.
+
+**Pull-up values.** 2.2 kΩ is the design value; 4.7 kΩ or 5.6 kΩ also work.
+Avoid 1 kΩ here: it's too strong for I²C, putting each chip right at the 3 mA
+it's rated to sink when it pulls a line low.
 
 **On the guitar:**
 
@@ -333,9 +350,9 @@ are — they now carry the guitar bus.
 TRRS-style connector slides across neighbouring contacts on the way in and
 shorts 3V3 to GND for a moment.
 
-**Before powering up:** continuity between the top and bottom red rails beeps;
-red against blue still gives no steady beep. Meter across each FSR's two leads:
-open unpressed, and on the resistance setting a press shows a few kΩ.
+**Before powering up:** red against blue still gives no steady beep. Meter
+across each FSR's two leads: open unpressed, and on the resistance setting a
+press shows a few kΩ.
 
 ✅ **Confirm:** serial prints `guitar: PCF8575 answering at 0x20` during boot
 and `guitar: connected (0x20)` just after `pedal: ready`. Press an FSR: serial
@@ -385,16 +402,29 @@ booting.
 
 Same in both builds. Each switch's lug A lead goes into a junction row on the
 `f–j` side, with a jumper on to the board. Lug B goes straight into the
-**bottom blue** rail.
+**bottom blue** rail. FS1 also gets a pull-up.
 
 | Part | Sits in | Jumper from | Goes to |
 |---|---|---|---|
 | FS1 lug A lead | `g12` | `h12` | ESP32 **IO21** — main header, right end of the back row |
 | FS1 lug B lead | **bottom blue** rail | — | — |
+| FS1 pull-up, 1 kΩ, bands brown-black-red | `j12` | — | **bottom red** rail, stepping over the blue one |
 | FS2 lug A lead | `g16` | `h16` | ESP32 **IO14** — JTAG **MTMS** |
 | FS2 lug B lead | **bottom blue** rail | — | — |
 
 Rows 14 and 18 on the `f–j` side are not used.
+
+**Why FS1 needs the 1 kΩ.** IO21 is also the speaker amp's enable: on the
+board it runs through R46 to a node that R51 pulls to ground. That pull-down
+beats the ESP32's ~45 kΩ internal pull-up, so without the resistor FS1 reads
+pressed, or half-pressed, at rest. FS2 needs nothing: the board pulls IO14 up
+to 3V3 through the SD card's CLK network (R26 in series, R33 to 3V3), so it
+reads high at rest on its own.
+
+To see the problem before fitting it: power off, FS1 released, a meter on Ω
+between `h12` and the blue rail reads the board's pull-down rather than open
+circuit. With the pull-up in, the boot log no longer prints `fs1 tap` with
+nothing pressed.
 
 **Which lugs.** A 2-lug switch goes either way round. On a 9-lug 3PDT, lug A
 is the **middle** lug of one column; lug B is whichever **end** lug of that
@@ -404,13 +434,14 @@ column is silent (open) at rest on a continuity test. Ignore the other six.
 and a latching switch cannot express a hold — it would report one tap, then a
 `hold` 600 ms later, then nothing until clicked again.
 
-**Before powering up:** continuity from `i12`, then `i16`, to the bottom blue
-rail. Silent at rest, beep while pressed, silent again on release. Still
-beeping after release means a latching switch.
+**Before wiring each switch in:** continuity across its lugs A and B. Silent
+at rest, beep while pressed, silent again on release. Still beeping after
+release means a latching switch. Test on the lugs, not the breadboard: once
+FS1's pull-up is in, row 12 also reaches the board's power circuitry, which can
+fool the meter.
 
 ✅ **Confirm:** `fs1 tap` on serial, and the state label walks
-`READY → REC → PLAY → DUB`. FS2 prints `fs2 tap`, and onboard LED4 lights while
-it's down.
+`READY → REC → PLAY → DUB`. FS2 prints `fs2 tap`.
 
 ### The one thing beginners get wrong: the tact switches
 
@@ -653,9 +684,10 @@ The spare IO15 could carry a second colour instead of a third footswitch.
 ### Why the pot has to be on IO13
 
 The ESP32's ADC only exists on GPIO 0/2/4/12/13/14/15/25/26/27 and 32–39.
-Reachable and safe leaves **13** and **14** — and IO14 has onboard LED4 hanging
-off it, which would load the wiper. IO12 is an ADC pin too but must read LOW at
-boot, so a knob turned up would stop the board starting.
+Reachable and safe leaves **13** and **14** — and IO14 is pulled up to 3V3
+through the SD card's CLK network (R26 in series, R33 to 3V3), which would load
+the wiper. IO12 is an ADC pin too but must read LOW at boot, so a knob turned
+up would stop the board starting.
 
 ADC2 works here only because **WiFi is never enabled** — that's a hard project
 constraint, not a default. Turning the radio on silently kills the knob.
@@ -713,7 +745,7 @@ ffmpeg -i in.wav -ac 1 -ar 44100 -c:a pcm_s16le out.wav
 | **Hold a pad** 600 ms | Next sample in that pad's bank, auditioned |
 | **FS1** tap | `READY → REC → PLAY → DUB → PLAY …` |
 | **FS1** hold 600 ms | Undo the newest overdub layer |
-| **FS2** tap | Stop / resume |
+| **FS2** tap | Stop / resume. While recording, it ends the take and stops |
 | **FS2** hold 600 ms | Clear back to `READY`, and delete the saved loop |
 | Turn the pot | Output volume; OLED shows `VOL nn%` for 1.2 s. Fully down is the codec's quietest step, about −45 dB — not silence |
 

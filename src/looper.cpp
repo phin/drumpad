@@ -47,8 +47,14 @@ void Looper::onPrimaryPress(uint32_t now_ms) {
 void Looper::onPlayStopPress(uint32_t now_ms) {
   switch (state_) {
     case LoopState::Empty:
+      return;  // nothing to play yet
     case LoopState::Recording:
-      return;  // nothing meaningful to play yet
+      // Stop during the first take ends it here and keeps it. Ignoring the
+      // press would leave a stomp that does nothing, which just gets stomped
+      // again.
+      closeTake(now_ms);
+      state_ = LoopState::Stopped;
+      return;
     case LoopState::Overdubbing:
       dirty_ = true;  // stopping ends the pass, so it's worth keeping
       state_ = LoopState::Stopped;
@@ -122,13 +128,17 @@ void Looper::enterRecording(uint32_t now_ms) {
   downbeat_due_   = false;
 }
 
-void Looper::finishRecording(uint32_t now_ms) {
+void Looper::closeTake(uint32_t now_ms) {
   loop_length_ms_ = now_ms - loop_anchor_ms_;
   if (loop_length_ms_ == 0) loop_length_ms_ = 1;  // a loop needs a length
   for (int i = 0; i < event_count_; ++i) {
     if (events_[i].t_ms == 0) events_[i].t_ms = loop_length_ms_;
   }
   dirty_ = true;
+}
+
+void Looper::finishRecording(uint32_t now_ms) {
+  closeTake(now_ms);
   restartPlaying(now_ms);
 }
 

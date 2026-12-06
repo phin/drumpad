@@ -9,29 +9,24 @@ wiring changes. Set CHROME to use a browser somewhere other than the macOS
 default.
 """
 
-import os
 import pathlib
-import subprocess
 import tempfile
 
 from PIL import Image
 
 import build
+from chrome import headless
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 PAGE = ROOT / "docs" / "wiring-map.html"
 IMAGES = ROOT / "docs" / "images"
-CHROME = os.environ.get("CHROME", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
 WIDTH = 1600  # px of the saved image
 
 
 def capture(key, out):
     """Full-page screenshot of one tab, light theme, at 2x."""
-    subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars",
-                    "--force-device-scale-factor=2", "--blink-settings=preferredColorScheme=1",
-                    "--window-size=1280,1800", "--virtual-time-budget=4000",
-                    f"--screenshot={out}", f"{PAGE.as_uri()}#{key}"],
-                   check=True, capture_output=True)
+    headless(f"{PAGE.as_uri()}#{key}", "--hide-scrollbars", "--force-device-scale-factor=2",
+             "--blink-settings=preferredColorScheme=1", "--window-size=1280,1800", f"--screenshot={out}")
 
 
 def crop_to_drawing(path):

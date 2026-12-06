@@ -3,6 +3,10 @@
 import json
 from html import escape
 
+CAPTION = ("Top view, not to scale. The OLED is see-through because it sits over rows 1–5. "
+           "The pot and LED are drawn lifted so their holes stay visible. Header positions on the boards are "
+           "approximate, so match pins by their printed labels. Gold pins are the ones in use.")
+
 STYLE = """
 /* Layout: version tabs, then per version a bench-mat figure, and below it the checklist beside the pre-power notes. */
 :root {
@@ -59,6 +63,8 @@ figcaption { color:var(--muted); font-size:13px; max-width:90ch }
 .t-can { fill:#3a4048; font:700 13px var(--display); letter-spacing:.04em }
 .t-can2 { fill:#5e6670; font:500 9px var(--mono) }
 .t-pin { font:600 7px var(--mono) }
+.t-val { fill:#3d4148; font:700 8px var(--mono) }
+.t-val-mat { fill:var(--fg); font:700 9px var(--mono) }
 .t-pin-s { font:600 5.6px var(--mono); letter-spacing:-.02em }
 .t-oled { fill:#2c4a6e; font:600 10px var(--mono); letter-spacing:.04em }
 .t-cap { fill:#e7ebee; font:700 11px var(--mono) }
@@ -238,7 +244,7 @@ def _version(v, svg, first):
 {svg}
     </svg></div>
     <div class="info" aria-live="polite"><span class="hint">Tap or hover a wire to see both ends.</span></div>
-    <figcaption>Top view, not to scale. The OLED is see-through because it sits over rows 1–5. The pot and LED are drawn lifted so their holes stay visible. Header positions on the boards are approximate, so match pins by their printed labels. Gold pins are the ones in use.</figcaption>
+    <figcaption>{CAPTION}</figcaption>
   </figure>
   <div class="lower">
     <div>
