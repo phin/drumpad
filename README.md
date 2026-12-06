@@ -74,14 +74,15 @@ The pedal still works if the OLED is missing.
 | B10k potentiometer | Linear taper is right here: the codec's volume steps are already in dB |
 | LED + 220 Ω resistor | Single colour |
 | 2 momentary footswitches | SPST, or a momentary 3PDT. Latching switches won't work |
+| 1 kΩ resistor | FS1 pull-up. The board pulls FS1's pin low through the speaker-amp enable, which beats the ESP32's own pull-up |
 | PCF8575 16-bit I/O expander module | On the guitar, address 0x20 with A0–A2 to GND |
 | 3 FSRs | One per pad. Don't solder to their tails: heat melts them |
-| 2 × 2.2 kΩ resistors | Pull-ups for the guitar cable's two data lines |
+| 2 × 2.2–5.6 kΩ resistors | Pull-ups for the guitar cable's two data lines. 2.2 kΩ is the design value; not 1 kΩ, which is too strong for I²C |
 | 4-conductor cable | Guitar to pedal: SDA, SCL, 3V3, GND. A TRRS cable works |
 | ¼″ mono jack + a 3.5 mm stereo cable to cut | The output to the amp |
 | Breadboard, jumpers, micro-USB data cable, 5 V USB supply | |
 
-The **buttons build** swaps the PCF8575, the FSRs, the pull-ups and the cable for three tact switches on the breadboard.
+The **buttons build** swaps the PCF8575, the FSRs, the I²C pull-ups and the cable for three tact switches on the breadboard. It keeps the FS1 pull-up.
 
 ### Board setup
 
@@ -110,19 +111,21 @@ The board breaks out only ten usable pins, which is why there's one LED colour a
 - Show one build stage at a time.
 - Tick off each connection as you check it.
 
+**To print it:** [`docs/wiring-guitar.pdf`](docs/wiring-guitar.pdf) and [`docs/wiring-buttons.pdf`](docs/wiring-buttons.pdf). Each is two pages: the drawing, then every connection with a tick box. The pages fit both A4 and US Letter at 100%.
+
 Step-by-step instructions, with continuity tests and what each stage should print, are in [`docs/wiring.md`](docs/wiring.md).
 
 ### FSR guitar unit (default)
 
 ![Wiring of the FSR guitar unit](docs/images/wiring-guitar.png)
 
-The breadboard keeps the OLED, pot, LED and footswitch junctions. The guitar's cable lands on rows 18 (SDA) and 23 (SCL), with a 2.2 kΩ pull-up on each, plus the rails. On the guitar, each FSR runs from P00, P01 or P02 to GND. The output is a 3.5 mm plug in the board's PHONES jack, cut and soldered to a ¼″ jack: tip to T, shield to S, and the ring taped off.
+The breadboard keeps the OLED, pot, LED and footswitch junctions, with a 1 kΩ pull-up from FS1's row to the bottom red rail. The guitar's cable lands on rows 18 (SDA) and 23 (SCL), with a 2.2 kΩ pull-up on each, plus the rails. On the guitar, each FSR runs from P00, P01 or P02 to GND. The output is a 3.5 mm plug in the board's PHONES jack, cut and soldered to a ¼″ jack: tip to T, shield to S, and the ring taped off.
 
 ### Breadboard with button pads
 
 ![Wiring of the breadboard build with three tact-switch pads](docs/images/wiring-buttons.png)
 
-The same board and footswitches, with three tact switches straddling the breadboard's centre gap as pads.
+The same board, footswitches and FS1 pull-up, with three tact switches straddling the breadboard's centre gap as pads.
 
 The ESP32 board is turned 180° so both headers face the breadboard: POWER on the right, PHONES on the left. Turned that way the headers read backwards, so the wiring guide lists their pin order. The breadboard is drawn with rows 1–30 left to right. From the top edge, the rails run − then +; at the bottom, − then + along the very edge.
 
@@ -169,7 +172,7 @@ The `vfs_api.cpp ... does not exist` lines in between are harmless. They come fr
 
 ```bash
 pio test -e native                               # firmware logic, 102 tests, runs on your computer
-python3 -m unittest discover tools/wiring_map    # wiring map, 47 tests, Python stdlib only
+python3 -m unittest discover tools/wiring_map    # wiring map, 59 tests, Python stdlib only
 ```
 
 The **firmware tests** cover:
@@ -186,6 +189,7 @@ The **wiring map tests** check that:
 - no hole or header pin is used twice
 - the map's pins match `src/pins.h`
 - the committed map is up to date
+- the print sheets carry the whole drawing and every connection
 
 ## Project layout
 
@@ -203,8 +207,8 @@ src/                 firmware
   codec_monitor.*, level_meter.*                 ┘
   loop_store.*, samples.*, buttons.*, statusled.*, ui.*, display.*
 test/                firmware unit tests (env:native)
-tools/wiring_map/    generator for docs/wiring-map.html, its tests, screenshots.py
-docs/                wiring guide, interactive map, screenshots, board schematic
+tools/wiring_map/    generator for docs/wiring-map.html, its tests, screenshots.py, print_sheet.py
+docs/                wiring guide, interactive map, print sheets, screenshots, board schematic
 ```
 
 ## Known issues
@@ -221,11 +225,12 @@ docs/                wiring guide, interactive map, screenshots, board schematic
 
 - Work on a branch and open a pull request.
 - Run both test suites before pushing.
-- If you change the wiring, rebuild the map and refresh the screenshots:
+- If you change the wiring, rebuild the map, then refresh the screenshots and print sheets:
 
   ```bash
   python3 tools/wiring_map/build.py
   python3 tools/wiring_map/screenshots.py   # needs Google Chrome and Pillow
+  python3 tools/wiring_map/print_sheet.py   # needs Google Chrome
   ```
 
 - Never commit keys, tokens or other secrets. The repository is public.

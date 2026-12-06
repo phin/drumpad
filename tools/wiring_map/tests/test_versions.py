@@ -8,7 +8,9 @@ from svg import Version
 from . import checks
 from .checks import HOLES, built
 
-COMMON_LEGS = {"oled": ["a1", "a2", "a3", "a4"], "pot": ["a8", "a9", "a10"], "led": ["a27", "a28"], "res": ["b28", "b30"]}
+COMMON_LEGS = {"oled": ["a1", "a2", "a3", "a4"], "pot": ["a8", "a9", "a10"], "led": ["a27", "a28"], "res": ["b28", "b30"],
+               "pu-fs1": ["j12", "bottom red rail gap 11"],
+               "p-rbridge": ["top red rail gap 28", "bottom red rail gap 28"]}
 LEGS = {
     "buttons": {**COMMON_LEGS, "pad1": ["e13", "f13", "e15", "f15"], "pad2": ["e18", "f18", "e20", "f20"],
                 "pad3": ["e23", "f23", "e25", "f25"]},
