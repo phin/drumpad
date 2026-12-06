@@ -42,7 +42,7 @@ Strapping pins to avoid repurposing: **0, 2, 12, 15** (boot-mode / SD).
 | Status LED (single colour) | 12 | JTAG MTDI | `OUTPUT` only — see below |
 | *spare* | 15 | JTAG MTDO | 3rd footswitch (restores MUTE) or 2nd LED colour |
 
-External parts: one 220 Ω resistor for the LED, plus two 2.2 kΩ pull-ups for the guitar bus in the default build.
+External parts: one 220 Ω resistor for the LED and a 1 kΩ pull-up on FS1 (see **Pin traps**), plus two 2.2 kΩ pull-ups for the guitar bus in the default build (anything up to 5.6 kΩ works at its speed; 1 kΩ is too strong for I²C).
 
 ### Only ten pins exist
 
