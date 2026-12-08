@@ -203,7 +203,8 @@ void setup() {
   if (digitalRead(PIN_FS_PRIMARY) == LOW) {
     // The board pulls IO21 down (R51, on the speaker-amp enable), which beats
     // the internal pull-up. Without the 1 kΩ pull-up FS1 reads pressed at rest.
-    Serial.println("pedal: FS1 (IO21) reads pressed at boot. Fit its 1 kΩ pull-up, or let go of it");
+    // It's ignored until it reads released, so this can't start a recording.
+    Serial.println("pedal: FS1 (IO21) reads pressed at boot, ignored until released. Fit its 1 kΩ pull-up");
   }
 
   store.load(looper);  // comes back Stopped, or stays Empty

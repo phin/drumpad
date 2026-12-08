@@ -109,6 +109,59 @@ void test_a_one_sample_spike_after_quiet_counts_as_a_hit() {
   TEST_ASSERT_TRUE(d.isDown());  // the release waits out the window
 }
 
+static PressDecoder armedOnRelease(PressMode mode, uint16_t long_ms = 600) {
+  PressDecoder d = make(mode, long_ms);
+  d.armOnRelease();
+  return d;
+}
+
+void test_a_switch_held_at_boot_never_fires() {
+  PressMode modes[] = {PressMode::Instant, PressMode::InstantLong, PressMode::ShortLong};
+  for (PressMode mode : modes) {
+    PressDecoder d = armedOnRelease(mode);
+    for (uint32_t t = 0; t <= 5000; t += 10) ASSERT_EVENT(PressEvent::None, d.update(true, t));
+    TEST_ASSERT_FALSE(d.isDown());
+  }
+}
+
+void test_releasing_a_switch_held_at_boot_is_not_a_press() {
+  // ShortLong reports Short on release, so this is where a phantom would show.
+  PressDecoder d = armedOnRelease(PressMode::ShortLong);
+  ASSERT_EVENT(PressEvent::None, d.update(true, 0));
+  ASSERT_EVENT(PressEvent::None, d.update(true, 300));
+  ASSERT_EVENT(PressEvent::None, d.update(false, 400));
+  ASSERT_EVENT(PressEvent::None, d.update(false, 1000));
+}
+
+void test_after_release_presses_count_as_usual() {
+  PressDecoder d = armedOnRelease(PressMode::InstantLong);
+  ASSERT_EVENT(PressEvent::None, d.update(true, 0));
+  ASSERT_EVENT(PressEvent::None, d.update(false, 500));
+  ASSERT_EVENT(PressEvent::Short, d.update(true, 1000));
+  ASSERT_EVENT(PressEvent::Long, d.update(true, 1600));
+}
+
+void test_a_bouncing_release_is_not_read_as_a_press() {
+  PressDecoder d = armedOnRelease(PressMode::Instant, 0);
+  ASSERT_EVENT(PressEvent::None, d.update(true, 0));
+  ASSERT_EVENT(PressEvent::None, d.update(false, 100));
+  ASSERT_EVENT(PressEvent::None, d.update(true, 105));   // bounce inside the window
+  ASSERT_EVENT(PressEvent::None, d.update(false, 110));
+  ASSERT_EVENT(PressEvent::Short, d.update(true, 200));  // a real press later
+}
+
+void test_a_switch_at_rest_at_boot_works_from_the_start() {
+  PressDecoder d = armedOnRelease(PressMode::Instant, 0);
+  ASSERT_EVENT(PressEvent::None, d.update(false, 0));
+  ASSERT_EVENT(PressEvent::Short, d.update(true, PressDecoder::DEBOUNCE_MS));
+}
+
+void test_configure_clears_arm_on_release() {
+  PressDecoder d = armedOnRelease(PressMode::Instant, 0);
+  d.configure(PressMode::Instant, 0);
+  ASSERT_EVENT(PressEvent::Short, d.update(true, 0));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_instant_fires_on_the_press_edge_only);
@@ -122,5 +175,11 @@ int main() {
   RUN_TEST(test_timing_survives_millis_wraparound);
   RUN_TEST(test_configure_resets_a_held_decoder);
   RUN_TEST(test_a_one_sample_spike_after_quiet_counts_as_a_hit);
+  RUN_TEST(test_a_switch_held_at_boot_never_fires);
+  RUN_TEST(test_releasing_a_switch_held_at_boot_is_not_a_press);
+  RUN_TEST(test_after_release_presses_count_as_usual);
+  RUN_TEST(test_a_bouncing_release_is_not_read_as_a_press);
+  RUN_TEST(test_a_switch_at_rest_at_boot_works_from_the_start);
+  RUN_TEST(test_configure_clears_arm_on_release);
   return UNITY_END();
 }

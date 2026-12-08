@@ -30,17 +30,25 @@ public:
 
   void configure(PressMode mode, uint16_t long_press_ms);
 
+  // Ignore the contact until it has been seen released once, so a switch held
+  // at power-up, or one the board pulls low, can't fire a press. Call after
+  // configure().
+  void armOnRelease() { armed_ = false; }
+
   // Returns at most one event per call.
   PressEvent update(bool raw_down, uint32_t now_ms);
 
   bool isDown() const { return pressed_; }
 
 private:
+  PressEvent awaitRelease(bool raw_down, uint32_t now_ms);
+
   PressMode mode_           = PressMode::Instant;
   uint16_t  long_ms_        = 0;
   bool      pressed_        = false;
   bool      long_fired_     = false;
   bool      changed_once_   = false;  // no lockout before the first edge
+  bool      armed_          = true;
   uint32_t  last_change_ms_ = 0;
   uint32_t  press_start_ms_ = 0;
 };

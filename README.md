@@ -171,7 +171,7 @@ The `vfs_api.cpp ... does not exist` lines in between are harmless. They come fr
 ## Tests
 
 ```bash
-pio test -e native                               # firmware logic, 106 tests, runs on your computer
+pio test -e native                               # firmware logic, 112 tests, runs on your computer
 python3 -m unittest discover tools/wiring_map    # wiring map, 59 tests, Python stdlib only
 ```
 
