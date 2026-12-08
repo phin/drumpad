@@ -2,6 +2,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "velocity.h"
+
 enum class LoopState : uint8_t {
   Empty,
   Recording,
@@ -16,7 +18,8 @@ struct DrumEvent {
   // closes each pass instead of slipping between two windows.
   uint32_t t_ms;
   uint8_t  pad;
-  uint8_t  layer;  // 0 = first-pass recording, 1+ = successive overdub passes
+  uint8_t  layer;     // 0 = first-pass recording, 1+ = successive overdub passes
+  uint8_t  velocity;  // 1..255, as hit; replayed at the same level
 };
 
 enum class LoadResult : uint8_t {
@@ -42,7 +45,7 @@ public:
   void toggleMute();                      // no control bound yet
 
   // Returns true if the hit went into the loop.
-  bool onDrumHit(uint8_t pad, uint32_t now_ms);
+  bool onDrumHit(uint8_t pad, uint32_t now_ms, uint8_t velocity = FULL_VELOCITY);
 
   // Advance the playhead. Writes events that came due since the previous tick
   // to `out` in time order, up to out_capacity (excess is dropped). Writes
@@ -53,7 +56,9 @@ public:
 
   // On-flash format, little-endian:
   //   header  magic u32 · length_ms u32 · event_count u16 · layer_count u8 · 0 u8
-  //   event   t_ms u32 · pad u8 · layer u8 · 0 u16
+  //   event   t_ms u32 · pad u8 · layer u8 · velocity u8 · 0 u8
+  // Files from before velocity have 0 where the velocity goes, which loads as
+  // full; older firmware ignores the byte, so the magic stays DPL1.
   // serialize() returns 0 when there's nothing worth keeping or `cap` is too
   // small. deserialize() leaves the looper untouched unless it returns Ok, and
   // comes up Stopped — a pedal that starts playing on power-up is not wanted.

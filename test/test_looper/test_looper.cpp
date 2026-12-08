@@ -315,6 +315,42 @@ void test_the_event_log_stops_at_its_cap() {
   TEST_ASSERT_EQUAL_INT(Looper::MAX_EVENTS, L.eventCount());
 }
 
+void test_hits_replay_at_the_velocity_they_were_played() {
+  L = Looper();
+  L.onPrimaryPress(1000);
+  L.onDrumHit(0, 1100, 30);
+  L.onDrumHit(1, 1200, 220);
+  L.onDrumHit(2, 1300);  // no pressure sensing
+  L.onPrimaryPress(2000);
+  DrumEvent out[8];
+  L.tick(2000, out, 8);
+  TEST_ASSERT_EQUAL_INT(3, L.tick(2400, out, 8));
+  TEST_ASSERT_EQUAL_UINT8(30, out[0].velocity);
+  TEST_ASSERT_EQUAL_UINT8(220, out[1].velocity);
+  TEST_ASSERT_EQUAL_UINT8(FULL_VELOCITY, out[2].velocity);
+}
+
+void test_an_overdub_hit_keeps_its_velocity() {
+  const Hit hits[] = {{100, 0}};
+  record(1000, 1000, hits, 1);
+  DrumEvent out[8];
+  L.tick(2000, out, 8);
+  L.onPrimaryPress(2200);  // overdub
+  L.tick(2300, out, 8);
+  L.onDrumHit(2, 2300, 77);
+  TEST_ASSERT_EQUAL_INT(2, L.tick(3300, out, 8));  // next pass: the first hit, then the overdub
+  TEST_ASSERT_EQUAL_UINT8(FULL_VELOCITY, out[0].velocity);
+  TEST_ASSERT_EQUAL_UINT8(2, out[1].pad);
+  TEST_ASSERT_EQUAL_UINT8(77, out[1].velocity);
+}
+
+void test_a_zero_velocity_is_stored_as_full() {
+  L = Looper();
+  L.onPrimaryPress(1000);
+  L.onDrumHit(0, 1100, 0);
+  TEST_ASSERT_EQUAL_UINT8(FULL_VELOCITY, L.events()[0].velocity);
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_starts_empty_and_silent);
@@ -342,5 +378,8 @@ int main() {
   RUN_TEST(test_clear_empties_everything_and_marks_dirty);
   RUN_TEST(test_layer_count_saturates_instead_of_wrapping);
   RUN_TEST(test_the_event_log_stops_at_its_cap);
+  RUN_TEST(test_hits_replay_at_the_velocity_they_were_played);
+  RUN_TEST(test_an_overdub_hit_keeps_its_velocity);
+  RUN_TEST(test_a_zero_velocity_is_stored_as_full);
   return UNITY_END();
 }

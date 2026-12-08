@@ -100,7 +100,7 @@ bool Looper::takeDirty() {
   return d;
 }
 
-bool Looper::onDrumHit(uint8_t pad, uint32_t now_ms) {
+bool Looper::onDrumHit(uint8_t pad, uint32_t now_ms, uint8_t velocity) {
   if (state_ != LoopState::Recording && state_ != LoopState::Overdubbing) return false;
   if (event_count_ >= MAX_EVENTS) return false;
 
@@ -113,7 +113,7 @@ bool Looper::onDrumHit(uint8_t pad, uint32_t now_ms) {
     // replayed from the next pass on rather than echoed straight back.
     t = position_ms_ == 0 ? loop_length_ms_ : position_ms_;
   }
-  events_[event_count_++] = DrumEvent{t, pad, current_layer_};
+  events_[event_count_++] = DrumEvent{t, pad, current_layer_, velocity ? velocity : FULL_VELOCITY};
   return true;
 }
 
@@ -228,7 +228,8 @@ size_t Looper::serialize(uint8_t* buf, size_t cap) const {
     put32(p, events_[i].t_ms);
     p[4] = events_[i].pad;
     p[5] = events_[i].layer;
-    p[6] = p[7] = 0;
+    p[6] = events_[i].velocity;
+    p[7] = 0;
   }
   return need;
 }
@@ -253,8 +254,8 @@ LoadResult Looper::deserialize(const uint8_t* buf, size_t len) {
   for (int i = 0; i < count; ++i) {
     const uint8_t* p = events + i * EVENT_BYTES;
     uint32_t t = get32(p);
-    // Older firmware stored the downbeat as 0.
-    events_[i] = DrumEvent{t == 0 ? length : t, p[4], p[5]};
+    // Older firmware stored the downbeat as 0, and no velocity.
+    events_[i] = DrumEvent{t == 0 ? length : t, p[4], p[5], p[6] ? p[6] : FULL_VELOCITY};
   }
   event_count_    = count;
   layer_count_    = layers;

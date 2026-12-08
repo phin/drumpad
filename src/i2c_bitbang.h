@@ -2,12 +2,14 @@
 #include <stddef.h>
 #include <stdint.h>
 
-// Byte-level I2C reads, so a device driver can be tested against a fake bus.
+// Byte-level I2C transfers, so a device driver can be tested against a fake bus.
 class I2cBus {
 public:
   virtual ~I2cBus() = default;
   // Reads n bytes from the 7-bit address. False on no ACK or a stuck bus.
   virtual bool read(uint8_t addr, uint8_t* buf, size_t n) = 0;
+  // Writes n bytes to the 7-bit address. False unless every byte was ACKed.
+  virtual bool write(uint8_t addr, const uint8_t* buf, size_t n) = 0;
 };
 
 // The two open-drain lines of a bus. Releasing a line lets the pull-up take
@@ -38,6 +40,7 @@ public:
   bool begin();
 
   bool read(uint8_t addr, uint8_t* buf, size_t n) override;
+  bool write(uint8_t addr, const uint8_t* buf, size_t n) override;
 
 private:
   bool sclHigh();

@@ -98,3 +98,15 @@ bool BitBangI2c::read(uint8_t addr, uint8_t* buf, size_t n) {
   stop();
   return ok;
 }
+
+bool BitBangI2c::write(uint8_t addr, const uint8_t* buf, size_t n) {
+  if (!start()) {
+    stop();
+    return false;
+  }
+  bool acked = false;
+  bool ok    = writeByte(addr << 1, acked) && acked;
+  for (size_t i = 0; ok && i < n; ++i) ok = writeByte(buf[i], acked) && acked;
+  stop();
+  return ok;
+}

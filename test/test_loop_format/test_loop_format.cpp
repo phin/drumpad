@@ -34,14 +34,14 @@ static size_t craft(uint32_t length, uint16_t count, uint8_t layers) {
 static size_t saveSession() {
   A = Looper();
   A.onPrimaryPress(10000);
-  A.onDrumHit(0, 10000);
-  A.onDrumHit(1, 10250);
+  A.onDrumHit(0, 10000, 200);
+  A.onDrumHit(1, 10250);  // a pad with no pressure sensing: full
   A.onPrimaryPress(11000);
   DrumEvent out[8];
   A.tick(11000, out, 8);
   A.onPrimaryPress(11100);
   A.tick(11600, out, 8);
-  A.onDrumHit(2, 11600);
+  A.onDrumHit(2, 11600, 40);
   A.onPrimaryPress(11700);
   return A.serialize(buf, sizeof(buf));
 }
@@ -59,6 +59,7 @@ void test_a_saved_loop_comes_back_identical_and_stopped() {
     TEST_ASSERT_EQUAL_UINT32(A.events()[i].t_ms, B.events()[i].t_ms);
     TEST_ASSERT_EQUAL_UINT8(A.events()[i].pad, B.events()[i].pad);
     TEST_ASSERT_EQUAL_UINT8(A.events()[i].layer, B.events()[i].layer);
+    TEST_ASSERT_EQUAL_UINT8(A.events()[i].velocity, B.events()[i].velocity);
   }
   TEST_ASSERT_FALSE(B.takeDirty());
 }
@@ -74,7 +75,7 @@ void test_a_restored_loop_plays_and_undoes_like_the_original() {
   TEST_ASSERT_EQUAL_INT(-1, B.onUndo());
 }
 
-void test_the_bytes_are_little_endian_with_zero_padding() {
+void test_the_bytes_are_little_endian_with_velocity_then_zero_padding() {
   size_t n = saveSession();
   TEST_ASSERT_EQUAL_MEMORY("DPL1", buf, 4);
   TEST_ASSERT_EQUAL_HEX8(0xE8, buf[4]);  // 1000 ms
@@ -83,10 +84,13 @@ void test_the_bytes_are_little_endian_with_zero_padding() {
   TEST_ASSERT_EQUAL_HEX8(0, buf[9]);
   TEST_ASSERT_EQUAL_HEX8(2, buf[10]);    // layers
   TEST_ASSERT_EQUAL_HEX8(0, buf[11]);
-  for (size_t off = Looper::HEADER_BYTES; off < n; off += Looper::EVENT_BYTES) {
-    TEST_ASSERT_EQUAL_HEX8(0, buf[off + 6]);
+  const uint8_t velocities[] = {200, 255, 40};
+  for (int i = 0; i < 3; ++i) {
+    size_t off = Looper::HEADER_BYTES + i * Looper::EVENT_BYTES;
+    TEST_ASSERT_EQUAL_HEX8(velocities[i], buf[off + 6]);
     TEST_ASSERT_EQUAL_HEX8(0, buf[off + 7]);
   }
+  TEST_ASSERT_EQUAL_size_t(Looper::HEADER_BYTES + 3 * Looper::EVENT_BYTES, n);
 }
 
 void test_nothing_is_saved_for_an_empty_loop_or_a_small_buffer() {
@@ -162,6 +166,13 @@ void test_older_files_load_downbeats_at_zero_and_zero_layers() {
   TEST_ASSERT_EQUAL_UINT32(800, B.events()[0].t_ms);
 }
 
+void test_files_from_before_velocity_load_at_full() {
+  B = Looper();
+  size_t n = craft(800, 3, 1);  // craft() leaves byte 6 at 0, as older firmware wrote it
+  TEST_ASSERT_EQUAL_INT((int)LoadResult::Ok, (int)B.deserialize(buf, n));
+  for (int i = 0; i < 3; ++i) TEST_ASSERT_EQUAL_UINT8(FULL_VELOCITY, B.events()[i].velocity);
+}
+
 void test_trailing_bytes_after_the_events_are_ignored() {
   B = Looper();
   size_t n = craft(1000, 2, 1);
@@ -185,7 +196,7 @@ int main() {
   UNITY_BEGIN();
   RUN_TEST(test_a_saved_loop_comes_back_identical_and_stopped);
   RUN_TEST(test_a_restored_loop_plays_and_undoes_like_the_original);
-  RUN_TEST(test_the_bytes_are_little_endian_with_zero_padding);
+  RUN_TEST(test_the_bytes_are_little_endian_with_velocity_then_zero_padding);
   RUN_TEST(test_nothing_is_saved_for_an_empty_loop_or_a_small_buffer);
   RUN_TEST(test_a_buffer_shorter_than_a_header_is_truncated);
   RUN_TEST(test_bad_headers_are_rejected);
@@ -193,6 +204,7 @@ int main() {
   RUN_TEST(test_events_outside_the_loop_or_on_missing_layers_are_rejected);
   RUN_TEST(test_a_rejected_file_leaves_the_current_loop_alone);
   RUN_TEST(test_older_files_load_downbeats_at_zero_and_zero_layers);
+  RUN_TEST(test_files_from_before_velocity_load_at_full);
   RUN_TEST(test_trailing_bytes_after_the_events_are_ignored);
   RUN_TEST(test_a_full_log_fits_the_largest_buffer);
   return UNITY_END();
