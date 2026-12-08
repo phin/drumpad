@@ -14,6 +14,7 @@
 #include "pins.h"
 #include "samples.h"
 #include "ui.h"
+#include "volume.h"
 
 constexpr uint16_t LONG_PRESS_MS = 600;
 
@@ -131,13 +132,23 @@ void handleFootswitches(uint32_t now) {
   }
 }
 
+// The pads have no velocity, so every hit plays its sample at full scale and
+// the pot is the only thing setting how loud it is. Logging the volume with
+// the hit shows what the knob reads and what the codec was given.
+void logPadHit(int pad) {
+  ui::PotReading p = ui::pot();
+  Serial.printf("pad%d %-5s  vol %3d%% = %+5.1f dB  (pot raw %4d/4095)\n", pad + 1,
+                PAD_NAMES[pad], (int)(p.volume * 100.0f + 0.5f), codecVolumeDb(p.volume),
+                p.counts);
+}
+
 void handlePads(uint32_t now) {
   PressEvent events[pads::COUNT];
   pads::poll(now, events);
   for (int i = 0; i < pads::COUNT; ++i) {
     switch (events[i]) {
       case PressEvent::Short:
-        if (LOG_INPUT) Serial.printf("pad%d %s\n", i + 1, PAD_NAMES[i]);
+        if (LOG_INPUT) logPadHit(i);
         triggerPad(i, /*log_to_loop=*/true, now);
         break;
       case PressEvent::Long:

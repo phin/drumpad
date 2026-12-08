@@ -156,7 +156,7 @@ The handoff is a `UiSnapshot` copied under a `portMUX` spinlock. `pad_hits` is a
 
 Two rules this split imposes:
 
-- **Codec volume writes run on core 0.** The codec is on `Wire` (internal 32/33) and the OLED on `Wire1` (22/5), so they don't share a bus, but blocking I²C calls stay off the audio core. `main.cpp` hands `ui::begin()` a `VolumeSink` and the UI core calls it, gated by a 1% deadband so pot noise doesn't hammer the register.
+- **Codec volume writes run on core 0.** The codec is on `Wire` (internal 32/33) and the OLED on `Wire1` (22/5), so they don't share a bus, but blocking I²C calls stay off the audio core. `main.cpp` hands `ui::begin()` a `VolumeSink` and the UI core calls it, gated by a 1% deadband so pot noise doesn't hammer the register. The driver turns 0..1 into an output step from 0 to 33: −45 dB to +4.5 dB in 1.5 dB steps (`codecVolumeDb()` in `volume.h`). Each live pad hit logs the pot's raw reading and that dB, since without velocity the pot alone sets how loud a hit is.
 - **The UI core touches only `Wire`/`Wire1`, GPIO and ADC.** It never reaches back into `Looper`.
 
 The guitar bus is bit-banged from `loop()` on core 1, at most every 2 ms (~0.3 ms a read), which the ~70 ms I2S queue absorbs easily.

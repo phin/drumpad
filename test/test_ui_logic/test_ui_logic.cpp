@@ -93,6 +93,35 @@ void test_volume_clamps_out_of_range_readings() {
   TEST_ASSERT_EQUAL_FLOAT(1.0f, scaleVolume(9999));
 }
 
+void test_codec_volume_spans_minus_45_to_plus_4_5_db() {
+  TEST_ASSERT_EQUAL_INT(0, codecVolumeStep(0.0f));
+  TEST_ASSERT_EQUAL_INT(33, codecVolumeStep(1.0f));
+  TEST_ASSERT_EQUAL_FLOAT(-45.0f, codecVolumeDb(0.0f));
+  TEST_ASSERT_EQUAL_FLOAT(4.5f, codecVolumeDb(1.0f));
+  TEST_ASSERT_EQUAL_FLOAT(-21.0f, codecVolumeDb(0.5f));  // 50% -> step 16
+}
+
+void test_codec_volume_truncates_like_the_driver() {
+  TEST_ASSERT_EQUAL_INT(0, codecVolumeStep(0.029f));  // 2% -> step 0
+  TEST_ASSERT_EQUAL_INT(1, codecVolumeStep(0.03f));
+  TEST_ASSERT_EQUAL_INT(32, codecVolumeStep(0.989f));  // 98% -> step 32
+}
+
+void test_codec_volume_clamps_bad_input() {
+  TEST_ASSERT_EQUAL_INT(0, codecVolumeStep(-1.0f));
+  TEST_ASSERT_EQUAL_INT(33, codecVolumeStep(7.0f));
+  TEST_ASSERT_EQUAL_INT(0, codecVolumeStep(0.0f / 0.0f));
+}
+
+void test_codec_volume_never_falls_as_the_pot_rises() {
+  int prev = 0;
+  for (int c = 0; c <= ADC_COUNTS; ++c) {
+    int step = codecVolumeStep(scaleVolume(c));
+    TEST_ASSERT_TRUE(step >= prev);
+    prev = step;
+  }
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_duty_spans_dark_to_full_with_gamma);
@@ -106,5 +135,9 @@ int main() {
   RUN_TEST(test_empty_is_dark_except_for_fading_hits);
   RUN_TEST(test_volume_spans_zero_to_one);
   RUN_TEST(test_volume_clamps_out_of_range_readings);
+  RUN_TEST(test_codec_volume_spans_minus_45_to_plus_4_5_db);
+  RUN_TEST(test_codec_volume_truncates_like_the_driver);
+  RUN_TEST(test_codec_volume_clamps_bad_input);
+  RUN_TEST(test_codec_volume_never_falls_as_the_pot_rises);
   return UNITY_END();
 }
