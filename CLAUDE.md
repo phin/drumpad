@@ -215,11 +215,13 @@ State transitions set a dirty flag rather than writing inline; `loop()` calls `t
 
 | State | Behavior |
 |---|---|
-| Empty | Dark; 120 ms tick on a pad hit |
+| Empty | Dark; a pad hit flashes full and fades out over 250 ms |
 | Recording | Solid |
-| Playing | Dark, 80 ms pulse at the loop top — it beats time |
-| Overdubbing | ~5 Hz blink |
-| Stopped | 60 ms heartbeat every 1.5 s, plus pad-hit ticks |
+| Playing | Full on the downbeat, fading out over 300 ms — it beats time. Hits don't flash |
+| Overdubbing | Raised-cosine pulse between 10% and full, every 400 ms |
+| Stopped | Breathes up to 45% and back every 3 s; pad-hit flashes show over it |
+
+**It's dimmed with LEDC PWM**: channel 6, 25 kHz so the switching can't whine into the audio, 8-bit. `ledLevel()` (`led_pattern.cpp`) works in perceived brightness and `ledDuty()` applies a 2.2 gamma, without which a linear fade seems to snap off at the dark end. The UI task updates it at 25 Hz, so the shortest fade spans about six steps.
 
 `statusled::update()` ignores `s.muted` — there is no mute indication, which costs nothing today since no control can set it. A second colour on the spare IO15 is the alternative to spending that pin on a third footswitch.
 

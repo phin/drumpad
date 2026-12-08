@@ -43,15 +43,15 @@ How the looper behaves:
 
 ### Status LED
 
-One colour, so each state has its own rhythm:
+One colour, so each state has its own rhythm. The LED fades rather than switching, so the rhythms are easy to tell apart at a glance:
 
 | State | LED |
 |---|---|
-| Empty | Dark; a short tick on each pad hit |
+| Empty | Dark; each pad hit flashes and fades out |
 | Recording | Solid |
-| Playing | A short pulse at the top of each loop, so it beats time |
-| Overdubbing | Fast blink, about 5 Hz |
-| Stopped | Slow heartbeat, plus pad-hit ticks |
+| Playing | Flashes on the downbeat of each loop and fades out, so it beats time |
+| Overdubbing | Quick pulse, 2.5 times a second |
+| Stopped | Slow, dim breathing, plus pad-hit flashes |
 
 ### Display
 
@@ -171,7 +171,7 @@ The `vfs_api.cpp ... does not exist` lines in between are harmless. They come fr
 ## Tests
 
 ```bash
-pio test -e native                               # firmware logic, 102 tests, runs on your computer
+pio test -e native                               # firmware logic, 106 tests, runs on your computer
 python3 -m unittest discover tools/wiring_map    # wiring map, 59 tests, Python stdlib only
 ```
 

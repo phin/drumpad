@@ -669,15 +669,16 @@ room for roughly 70 more sounds. Add them under `data/` and re-flash.
 
 ### Why the LED is one colour
 
-The status LED gets exactly one pin, so state is encoded in rhythm:
+The status LED gets exactly one pin, so state is encoded in rhythm. It's
+dimmed with PWM, so each rhythm fades rather than switching:
 
 | State | LED |
 |---|---|
 | Recording | solid |
-| Overdubbing | fast blink, ~5 Hz |
-| Playing | short pulse at the top of each loop — it beats time |
-| Stopped | slow heartbeat |
-| Empty | dark, brief tick on each pad hit |
+| Overdubbing | quick pulse, 2.5 a second |
+| Playing | flash on each loop's downbeat, fading out — it beats time |
+| Stopped | slow, dim breathing |
+| Empty | dark; each pad hit flashes and fades |
 
 The spare IO15 could carry a second colour instead of a third footswitch.
 
