@@ -9,8 +9,8 @@ from geometry import Y, gap, hole, xr
 from svg import LEAD, METAL, circle, leg_end, path, rect, text
 
 BANDS = {"220": ["#c4302a", "#c4302a", "#7a4a22"], "2k2": ["#c4302a", "#c4302a", "#c4302a"],
-         "1k": ["#7a4a22", "#1d1f22", "#c4302a"]}
-VALUES = {"220": "220 Ω", "2k2": "2.2 kΩ", "1k": "1 kΩ"}
+         "1k": ["#7a4a22", "#1d1f22", "#c4302a"], "10k": ["#7a4a22", "#1d1f22", "#e2780f"]}
+VALUES = {"220": "220 Ω", "2k2": "2.2 kΩ", "1k": "1 kΩ", "10k": "10 kΩ"}
 GOLD_BAND = "#c8a640"
 
 
@@ -176,15 +176,51 @@ def pcf8575(used_left, used_right, used_p0):
     return "".join(s)
 
 
+# The ADS1115 module: one 10-pin header down its left edge, in the order the
+# Adafruit and generic boards print it. Wires leave most pins on both sides, so
+# each label sits just above its pin, and the pitch is wide enough that a label
+# is plainly nearer its own pin than the one above.
+ADS_X = 604
+ADS_HEADER = ["VDD", "GND", "SCL", "SDA", "ADDR", "ALRT", "A0", "A1", "A2", "A3"]
+ADS_Y = [816 + 24 * i for i in range(len(ADS_HEADER))]
+ADS_TOP, ADS_BOTTOM = 792, ADS_Y[-1] + 24
+ADS_RIGHT = 760                                 # the board's right edge
+
+
+def ads_pin(label):
+    return (ADS_X, ADS_Y[ADS_HEADER.index(label)])
+
+
+def ads1115(used):
+    """Labels sit above each pin's line, so wires can leave a pin across the board."""
+    gold, idle = "#d8b45a", "#33507a"
+    s = [rect(590, ADS_TOP, ADS_RIGHT - 590, ADS_BOTTOM - ADS_TOP, rx=6, fill="#4b2f7a", stroke="#33205a", stroke_width=1.5)]
+    for lbl, y in zip(ADS_HEADER, ADS_Y):
+        s += [rect(ADS_X - 5, y - 5, 10, 10, rx=2, fill=gold if lbl in used else idle),
+              text(ADS_X + 10, y - 6, lbl, "t-mod", "start")]
+    s += [rect(680, 872, 64, 30, rx=2, fill="#16181b"), text(712, 891, "ADS1115", "t-chip"),
+          text(712, 924, "ADDR → GND · 0x48", "t-mod-s")]
+    return "".join(s)
+
+
+def resistor_inline(x0, x1, y, value):
+    """Free-standing resistor with straight leads from x0 to x1, for parts off the breadboard."""
+    mid = (x0 + x1) / 2
+    s = [path(f"M{x0},{y} H{x1}", stroke=LEAD, stroke_width=2.2),
+         rect(mid - 13, y - 6, 26, 12, rx=5, fill="#e3cfa2", stroke="#a88d55")]
+    s += _bands(mid - 13, y - 6, True, value)
+    return "".join(s)
+
+
 FSR_TOP = 940                                   # y where the FSR's two leads leave its connector
 
 
-def fsr(cx, name):
-    s = [rect(cx - 3, FSR_TOP + 10, 6, 20, fill="#d9cfa9", stroke="#a99c6b"),
-         rect(cx - 8, FSR_TOP, 16, 10, rx=1.5, fill="#16181b"),
-         circle(cx, FSR_TOP + 47, 18, fill="#2a2f35", stroke="#c9b97a", stroke_width=2),
-         circle(cx, FSR_TOP + 47, 11, fill="none", stroke="#59616b", stroke_width=1.2),
-         text(cx, FSR_TOP + 50, name, "t-fsr")]
+def fsr(cx, name, top=FSR_TOP):
+    s = [rect(cx - 3, top + 10, 6, 20, fill="#d9cfa9", stroke="#a99c6b"),
+         rect(cx - 8, top, 16, 10, rx=1.5, fill="#16181b"),
+         circle(cx, top + 47, 18, fill="#2a2f35", stroke="#c9b97a", stroke_width=2),
+         circle(cx, top + 47, 11, fill="none", stroke="#59616b", stroke_width=1.2),
+         text(cx, top + 50, name, "t-fsr")]
     return "".join(s)
 
 

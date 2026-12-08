@@ -4,11 +4,11 @@ Drum pads on your guitar, and a looper at your feet. Three force-sensitive pads 
 
 > **Status: work in progress.** The firmware builds, its logic is covered by unit tests, and it boots on the board. The full hardware build is being wired now. See [Known issues](#known-issues).
 
-![Wiring of the FSR guitar unit: the ESP32 board at the top, the breadboard in the middle, two footswitches and the PCF8575 with three FSRs below](docs/images/wiring-guitar.png)
+![Wiring of the FSR guitar unit: the ESP32 board at the top, the breadboard in the middle, two footswitches and the ADS1115 with three FSRs below](docs/images/wiring-velocity.png)
 
 ## What it does
 
-- **Three pads:** kick, snare and hi-hat. The default build reads FSRs on the guitar through a PCF8575 I/O expander, over a 4-wire cable. A second build reads tact switches on a breadboard, or the board's own KEY3–KEY5.
+- **Three pads:** kick, snare and hi-hat. The default build reads FSRs on the guitar through an ADS1115, over a 4-wire cable, so how hard you hit sets how loud the hit is. A guitar unit built with the earlier PCF8575 still works, as on/off pads. A second build reads tact switches on a breadboard, or the board's own KEY3–KEY5.
 - **Sample banks:** each pad holds up to 12 sounds. Hold a pad for 600 ms to step to the next one and hear it.
 - **Looper:** records your hits, not audio, and plays them back in time. It overdubs in layers, undoes the newest layer, and keeps the loop through a power cycle.
 - **Feedback:** a 128×32 OLED shows the looper state, loop length, layers, pad hits and loop position. A single status LED shows the state by rhythm.
@@ -75,14 +75,15 @@ The pedal still works if the OLED is missing.
 | LED + 220 Ω resistor | Single colour |
 | 2 momentary footswitches | SPST, or a momentary 3PDT. Latching switches won't work |
 | 1 kΩ resistor | FS1 pull-up. The board pulls FS1's pin low through the speaker-amp enable, which beats the ESP32's own pull-up |
-| PCF8575 16-bit I/O expander module | On the guitar, address 0x20 with A0–A2 to GND |
+| ADS1115 ADC module | On the guitar, address 0x48 with ADDR to GND. Reads how hard each pad is hit. An ADS1015 works too |
 | 3 FSRs | One per pad. Don't solder to their tails: heat melts them |
+| 3 × 10 kΩ resistors | On the guitar, one from each pad's ADS1115 input to 3V3. Anything from 4.7 to 10 kΩ works |
 | 2 × 2.2–5.6 kΩ resistors | Pull-ups for the guitar cable's two data lines. 2.2 kΩ is the design value; not 1 kΩ, which is too strong for I²C |
 | 4-conductor cable | Guitar to pedal: SDA, SCL, 3V3, GND. A TRRS cable works |
 | ¼″ mono jack + a 3.5 mm stereo cable to cut | The output to the amp |
 | Breadboard, jumpers, micro-USB data cable, 5 V USB supply | |
 
-The **buttons build** swaps the PCF8575, the FSRs, the I²C pull-ups and the cable for three tact switches on the breadboard. It keeps the FS1 pull-up.
+The **buttons build** swaps the ADS1115, the FSRs, the I²C pull-ups and the cable for three tact switches on the breadboard. It keeps the FS1 pull-up.
 
 ### Board setup
 
@@ -111,15 +112,21 @@ The board breaks out only ten usable pins, which is why there's one LED colour a
 - Show one build stage at a time.
 - Tick off each connection as you check it.
 
-**To print it:** [`docs/wiring-guitar.pdf`](docs/wiring-guitar.pdf) and [`docs/wiring-buttons.pdf`](docs/wiring-buttons.pdf). Each is two pages: the drawing, then every connection with a tick box. The pages fit both A4 and US Letter at 100%.
+**To print it:** [`docs/wiring-velocity.pdf`](docs/wiring-velocity.pdf) (ADS1115 guitar unit), [`docs/wiring-guitar.pdf`](docs/wiring-guitar.pdf) (PCF8575 guitar unit) and [`docs/wiring-buttons.pdf`](docs/wiring-buttons.pdf). Each is two pages: the drawing, then every connection with a tick box. The pages fit both A4 and US Letter at 100%.
 
 Step-by-step instructions, with continuity tests and what each stage should print, are in [`docs/wiring.md`](docs/wiring.md).
 
-### FSR guitar unit (default)
+### FSR guitar unit with an ADS1115 (default)
 
-![Wiring of the FSR guitar unit](docs/images/wiring-guitar.png)
+![Wiring of the FSR guitar unit with an ADS1115](docs/images/wiring-velocity.png)
 
-The breadboard keeps the OLED, pot, LED and footswitch junctions, with a 1 kΩ pull-up from FS1's row to the bottom red rail. The guitar's cable lands on rows 18 (SDA) and 23 (SCL), with a 2.2 kΩ pull-up on each, plus the rails. On the guitar, each FSR runs from P00, P01 or P02 to GND. The output is a 3.5 mm plug in the board's PHONES jack, cut and soldered to a ¼″ jack: tip to T, shield to S, and the ring taped off.
+The breadboard keeps the OLED, pot, LED and footswitch junctions, with a 1 kΩ pull-up from FS1's row to the bottom red rail. The guitar's cable lands on rows 18 (SDA) and 23 (SCL), with a 2.2 kΩ pull-up on each, plus the rails. On the guitar, each FSR runs from A0, A1 or A2 to ground, with a 10 kΩ resistor from the same pin up to VDD, and a short link ties ADDR to GND. The output is a 3.5 mm plug in the board's PHONES jack, cut and soldered to a ¼″ jack: tip to T, shield to S, and the ring taped off.
+
+### FSR guitar unit with a PCF8575
+
+![Wiring of the FSR guitar unit with a PCF8575](docs/images/wiring-guitar.png)
+
+The same breadboard and cable. On the guitar, each FSR runs from P00, P01 or P02 to GND, and every hit plays at full volume.
 
 ### Breadboard with button pads
 
@@ -158,20 +165,24 @@ pedal: booting
 samples: kick   1 option(s)
 samples: snare  1 option(s)
 samples: hat    1 option(s)
-guitar: no PCF8575 at 0x20 yet — pads wake up when it answers
-pedal: pads from FSRs via PCF8575 on IO23 (SDA) / IO18 (SCL)
+guitar: no ADS1115 at 0x48 or PCF8575 at 0x20 yet — on/off pads wake up when the PCF8575 answers
+pedal: pads from FSRs via PCF8575 (on/off) on IO23 (SDA) / IO18 (SCL)
 display: I2C1 scan (SDA 22, SCK 5): nothing responded
 display: no ACK at 0x3C — check SDA/SCK, and VCC/GND against the module's own silkscreen
 pedal: OLED init FAILED (continuing headless)
 pedal: ready
 ```
 
-The `vfs_api.cpp ... does not exist` lines in between are harmless. They come from optional files that aren't there yet: extra sample folders and a saved loop. Every pad hit and footswitch press is also logged, which helps when checking wiring.
+With the guitar plugged in, the pads line reads `guitar: ADS1115 answering at 0x48, pads sense how hard they're hit`. The guitar is only looked for at boot, so plug it in first. The `vfs_api.cpp ... does not exist` lines in between are harmless. They come from optional files that aren't there yet: extra sample folders and a saved loop. Every pad hit and footswitch press is also logged, which helps when checking wiring. A hit's line shows its velocity and the pot's volume:
+
+```
+pad1 kick   vel 180 ( -7.1 dB)  vol  62% = -15.0 dB  (pot raw 2540/4095)
+```
 
 ## Tests
 
 ```bash
-pio test -e native                               # firmware logic, 116 tests, runs on your computer
+pio test -e native                               # firmware logic, 159 tests, runs on your computer
 python3 -m unittest discover tools/wiring_map    # wiring map, 59 tests, Python stdlib only
 ```
 
@@ -181,8 +192,10 @@ The **firmware tests** cover:
 - the saved-loop file format, and every way a file can be corrupt
 - LED rhythms, volume scaling and sample naming
 - the input meter, and the codec writes that route the guitar to the output
-- the software I²C driver, run against a simulated PCF8575 line by line: missing devices, clock stretching, shorted lines, a chip stuck mid-transfer
-- the pad reader's handling of glitches and unplugging
+- the software I²C driver, run against a simulated chip line by line: reads and writes, missing devices, clock stretching, shorted lines, a chip stuck mid-transfer
+- velocity: soft and hard hits, a tap caught in one reading, bounce, rolls, holds, a pad held at power-up, an unwired input
+- the ADS1115 driver and its pad sweep: conversion timing, order, unplugging
+- both pad readers' handling of glitches and unplugging
 
 The **wiring map tests** check that:
 - every lead lands in a real breadboard hole
@@ -197,9 +210,11 @@ The **wiring map tests** check that:
 src/                 firmware
   main.cpp           audio chain, input dispatch
   pins.h             the pin map
-  pads_guitar.cpp    pads from the PCF8575 (default build)
+  pads_guitar.cpp    pads from the ADS1115 or PCF8575 (default build)
   pads_buttons.cpp   pads from tact switches (buttons build)
-  guitar_pads.*      PCF8575 pad reader          ┐
+  velocity_pads.*    ADS1115 pad reader          ┐
+  strike.*, ads1115.*, velocity.h                │
+  guitar_pads.*      PCF8575 pad reader          │
   i2c_bitbang.*      software I²C master         │ hardware-free,
   looper.*           loop state machine + format │ unit-tested
   press.*            debounce, tap/hold          │
@@ -214,7 +229,7 @@ docs/                wiring guide, interactive map, print sheets, screenshots, b
 ## Known issues
 
 - **Latency during playback:** a hit can be heard up to about 70 ms late while a sample is still playing, because the audio driver queues that much audio ahead. Smaller I²S buffers should fix it, but they need tuning by ear.
-- **No velocity yet:** the PCF8575 only reads pressed or not pressed. Adding an ADS1015 on the same guitar bus is the planned upgrade.
+- **Velocity thresholds are untuned:** how hard a hit must be to register, and to reach full volume, are first guesses. The serial log shows each hit's velocity to tune them by.
 - **Fully down isn't silent:** the knob at zero is the codec's lowest step, about −45 dB.
 - **A passive guitar sounds dull straight into LINE IN:** the line input loads the pickups far more than an amp does. Any buffered pedal in front of it, such as a tuner, fixes that.
 - **FS1 needs a 1 kΩ pull-up:** the board ties GPIO 21 to the speaker-amp enable, which has a pull-down (R51). Without the resistor, FS1 reads pressed, or half-pressed, at rest.
