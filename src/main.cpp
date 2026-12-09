@@ -22,7 +22,11 @@ constexpr uint16_t LONG_PRESS_MS = 600;
 // The guitar on LINE IN is always heard, mixed with the drums in the codec's
 // analog path: no added latency, and the pot sets both. See codec_monitor.h.
 constexpr LineInput MONITOR_INPUT  = LineInput::Line2;
-constexpr int       MONITOR_PGA_DB = 6;  // input gain; the OLED meter shows clipping
+// Input gain, 0..24 dB. A passive guitar into the codec's 20 kΩ line input
+// peaked around -30 dBFS at +6 dB on the bench (2026-12-06): some 30 dB under a
+// drum hit, and inaudible next to it. +18 dB brings those peaks to about -12.
+// The OLED meter's clip lamp, and an "in: CLIP" log line, say if it's too much.
+constexpr int       MONITOR_PGA_DB = 18;
 
 // Bring-up aid: name every input event on serial. Pad hits are otherwise
 // silent, which makes "the wiring is dead" and "there is simply no log line"

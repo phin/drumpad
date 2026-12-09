@@ -250,13 +250,13 @@ The guitar on LINE IN is always audible. The codec mixes it with the drums in it
 - **No driver API exists for this.** `startGuitarMonitor()` in `main.cpp` writes the registers from `monitorWrites()` (`codec_monitor.cpp`) with `es8388_write_reg()`, after `out.begin()`, and reads each one back.
 - **Why LINE IN used to be silent:** the driver's setup routes only the DAC into the mixers (0x27/0x2A = 0x90). Its own line-in branch writes 0x50, which would drop the DAC, and it's unreachable anyway.
 - **Register meanings:**
-  - 0x26 = 0x1B: both mixers take the PGA. This value comes from the Linux es8328 driver, not the ES8388 datasheet.
+  - 0x26 = 0x1B: both mixers take the PGA. The ES8388 datasheet (rev 5.0, §6.3.16) gives 011 as "ADC input (after mic amplifier)". Linux's es8328 driver encodes this register differently, so don't copy values from it.
   - 0x27/0x2A = 0xD0: DAC and input both into the mixer, input at 0 dB.
   - 0x0A picks the PGA's input: 0x50 for LIN2, 0x00 for LIN1.
   - 0x09 is the PGA gain, 3 dB per step.
   - 0x03 = 0x09 keeps the mic bias off. The RXTX start-up turns it on.
 - **Which input pair:** the schematic shows only the module's LINEINL/LINEINR pins, and library comments conflict about LIN1 vs LIN2. `MONITOR_INPUT` in `main.cpp` is LIN2; flip it if the meter stays flat while the guitar plays.
-- **Gain:** `MONITOR_PGA_DB` sets it. The meter's clip lamp (and an `in: CLIP` log line) say when to lower it.
+- **Gain:** `MONITOR_PGA_DB` sets it, +18 dB. The line input is 20 kΩ, so a passive guitar arrives weak: at +6 dB it peaked around −30 dBFS on the bench, some 30 dB under a drum hit and inaudible next to it. The meter's clip lamp (and an `in: CLIP` log line) say when to lower it. The mixer's own input gain (0x27/0x2A bits 5:3) can add up to +6 dB more, but the meter can't see it.
 - **A mono TS plug** grounds the right input, so the guitar is on the left channel only. That's the channel the ¼″ output takes.
 
 The codec runs **full duplex** (`RXTX_MODE`, DIN on GPIO 35), only so the ADC can feed the meter. The UI task on core 0 drains the RX side every frame with a zero-timeout `i2s_read()` on port 0. The IDF driver locks RX and TX separately, so this never stalls the audio core's writes. `LevelMeter` turns each frame's peak into a 48 dB bar with an instant rise, a 24 dB/s fall and a 1 s clip hold. The display draws it in the rightmost 3 px column, and everything else stays left of x = 123. `LOG_INPUT_LEVEL` prints the level on serial in 6 dB steps.

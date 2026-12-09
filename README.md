@@ -71,7 +71,7 @@ The pedal still works if the OLED is missing.
 |---|---|
 | AI-Thinker ESP32-Audio-Kit V2.2 | ES8388 codec; ESP32-A1S module with PSRAM |
 | SSD1306 OLED, 128×32, I²C | The common 0.91″ 4-pin module, address 0x3C |
-| B10k potentiometer | Linear taper is right here: the codec's volume steps are already in dB |
+| B10k potentiometer | Linear taper is right here: the codec's volume steps are already in dB. Anything from 1 kΩ to 10 kΩ works; lower reads steadier |
 | LED + 220 Ω resistor | Single colour |
 | 2 momentary footswitches | SPST, or a momentary 3PDT. Latching switches won't work |
 | 1 kΩ resistor | FS1 pull-up. The board pulls FS1's pin low through the speaker-amp enable, which beats the ESP32's own pull-up |
@@ -231,7 +231,7 @@ docs/                wiring guide, interactive map, print sheets, screenshots, b
 - **Latency during playback:** a hit can be heard up to about 70 ms late while a sample is still playing, because the audio driver queues that much audio ahead. Smaller I²S buffers should fix it, but they need tuning by ear.
 - **Velocity thresholds are untuned:** how hard a hit must be to register, and to reach full volume, are first guesses. The serial log shows each hit's velocity to tune them by.
 - **Fully down isn't silent:** the knob at zero is the codec's lowest step, about −45 dB.
-- **A passive guitar sounds dull straight into LINE IN:** the line input loads the pickups far more than an amp does. Any buffered pedal in front of it, such as a tuner, fixes that.
+- **A passive guitar sounds dull straight into LINE IN:** the line input (20 kΩ) loads the pickups far more than an amp does. The input gain makes up the level, but not the lost treble. Any buffered pedal in front of it, such as a tuner, fixes that.
 - **FS1 needs a 1 kΩ pull-up:** the board ties GPIO 21 to the speaker-amp enable, which has a pull-down (R51). Without the resistor, FS1 reads pressed, or half-pressed, at rest.
 - **Mute has no control:** it's implemented, but needs a third footswitch on the spare IO15.
 - **Onboard keys share pins:** in the FSR build, the board's KEY4 and KEY5 sit on the guitar bus. Pressing either stalls the pads until released.
