@@ -7,22 +7,30 @@
 
 namespace {
 
-constexpr uint32_t HIT_FLASH_MS = 120;
+// LEDC PWM. 25 kHz sits above hearing, so the LED's few milliamps switching
+// on the shared ground can't whine into the audio. Nothing else in the
+// firmware uses LEDC.
+constexpr uint8_t  LED_CHANNEL = 6;
+constexpr uint32_t PWM_HZ      = 25000;
+constexpr uint8_t  PWM_BITS    = 8;
 
-uint32_t hit_until_ms = 0;
-
-void set(bool on) { digitalWrite(PIN_LED, on ? HIGH : LOW); }
+uint32_t last_hit_ms = 0;
+bool     hit_seen    = false;
 
 }  // namespace
 
 void statusled::begin() {
-  pinMode(PIN_LED, OUTPUT);
-  set(false);
+  ledcSetup(LED_CHANNEL, PWM_HZ, PWM_BITS);
+  ledcAttachPin(PIN_LED, LED_CHANNEL);
+  ledcWrite(LED_CHANNEL, 0);
 }
 
 void statusled::update(const UiSnapshot& s, uint32_t now_ms) {
-  // Pad hits arrive as a bitmask covering the gap between frames; stretch them
-  // so a hit stays visible for longer than one 40 ms frame.
-  if (s.pad_hits) hit_until_ms = now_ms + HIT_FLASH_MS;
-  set(ledLit(s.state, s.length_ms, s.position_ms, now_ms < hit_until_ms, now_ms));
+  // Pad hits arrive as a bitmask covering the gap between frames.
+  if (s.pad_hits) {
+    last_hit_ms = now_ms;
+    hit_seen    = true;
+  }
+  uint32_t since = hit_seen ? now_ms - last_hit_ms : led::NO_HIT;
+  ledcWrite(LED_CHANNEL, ledLevel(s.state, s.length_ms, s.position_ms, since, now_ms));
 }

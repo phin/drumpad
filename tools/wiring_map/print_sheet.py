@@ -48,9 +48,9 @@ h2 { font:700 16pt/1.1 var(--display); letter-spacing:.02em; margin:0 }
 table.rows { width:100%; margin-top:2.5mm; border-collapse:collapse; font-size:7.6pt; line-height:1.2; table-layout:fixed }
 table.rows th { text-align:left; font:600 6.5pt var(--body); letter-spacing:.06em; text-transform:uppercase; color:var(--muted);
   padding:.6mm 1.6mm; border-bottom:1px solid var(--fg) }
-table.rows td { padding:.5mm 1.6mm; border-bottom:.5px solid var(--line); vertical-align:top }
+table.rows td { padding:.4mm 1.6mm; border-bottom:.5px solid var(--line); vertical-align:top }
 table.rows tbody { break-inside:avoid }
-table.rows tr.group td { padding-top:1.7mm; border-bottom:1px solid var(--fg) }
+table.rows tr.group td { padding-top:1.5mm; border-bottom:1px solid var(--fg) }
 tr.group b { font:700 10.5pt var(--display); letter-spacing:.03em; margin:0 1.2mm }
 tr.group span.note { color:var(--muted); font-size:7pt }
 tr.group .sw { vertical-align:-.3mm }

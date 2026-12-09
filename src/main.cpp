@@ -14,6 +14,8 @@
 #include "pins.h"
 #include "samples.h"
 #include "ui.h"
+#include "velocity.h"
+#include "volume.h"
 
 constexpr uint16_t LONG_PRESS_MS = 600;
 
@@ -34,7 +36,13 @@ constexpr bool LOG_INPUT = true;
 // reconfiguring I2S per hit.
 AudioInfo info(44100, 2, 16);
 I2SCodecStream out(AudioKitEs8388V1);
-ChannelFormatConverterStream conv(out);
+
+// Each hit's velocity scales its sample here. Attached as a plain Print, not
+// as the codec's AudioStream, so a mono file's format change can't reach the
+// codec and turn it mono: it keeps its fixed stereo setup.
+VolumeStream        hit_gain(static_cast<Print&>(out));
+LinearVolumeControl gain_is_amplitude;  // velocityGain() already gives the curve
+ChannelFormatConverterStream conv(hit_gain);
 
 WAVDecoder wav;
 EncodedAudioStream decoder(&conv, &wav);
@@ -51,6 +59,7 @@ Button fs_primary;
 Button fs_stop;
 
 uint8_t pad_hits_frame       = 0;
+uint8_t pad_velocity_frame[pads::COUNT] = {FULL_VELOCITY, FULL_VELOCITY, FULL_VELOCITY};
 bool    sample_changed_frame = false;
 int     last_pad             = 0;  // which bank a pad-hold cycles
 
@@ -76,22 +85,24 @@ void startGuitarMonitor() {
                 MONITOR_INPUT == LineInput::Line1 ? "LIN1" : "LIN2", MONITOR_PGA_DB / 3 * 3);
 }
 
-void play(int pad) {
+void play(int pad, uint8_t velocity) {
   if (audio_file) audio_file.close();
   audio_file = samples::open(pad);
   if (!audio_file) {
     Serial.printf("pedal: no sample for %s\n", PAD_NAMES[pad]);
     return;
   }
+  hit_gain.setVolume(velocityGain(velocity));
   decoder.begin();
   copier.begin(decoder, audio_file);
 }
 
-void triggerPad(int pad, bool log_to_loop, uint32_t now) {
+void triggerPad(int pad, uint8_t velocity, bool log_to_loop, uint32_t now) {
   pad_hits_frame |= (1 << pad);
+  pad_velocity_frame[pad] = velocity;
   last_pad = pad;
-  play(pad);
-  if (log_to_loop) looper.onDrumHit((uint8_t)pad, now);
+  play(pad, velocity);
+  if (log_to_loop) looper.onDrumHit((uint8_t)pad, now, velocity);
 }
 
 void logState() {
@@ -131,14 +142,24 @@ void handleFootswitches(uint32_t now) {
   }
 }
 
+// A hit's loudness is its velocity times the pot's volume, so both are logged:
+// what the pad sensed, and what the knob reads and the codec was given.
+void logPadHit(int pad, uint8_t velocity) {
+  ui::PotReading p = ui::pot();
+  Serial.printf("pad%d %-5s  vel %3d (%+5.1f dB)  vol %3d%% = %+5.1f dB  (pot raw %4d/4095)\n",
+                pad + 1, PAD_NAMES[pad], velocity, 20.0f * log10f(velocityGain(velocity)),
+                (int)(p.volume * 100.0f + 0.5f), codecVolumeDb(p.volume), p.counts);
+}
+
 void handlePads(uint32_t now) {
   PressEvent events[pads::COUNT];
-  pads::poll(now, events);
+  uint8_t    velocity[pads::COUNT];
+  pads::poll(now, events, velocity);
   for (int i = 0; i < pads::COUNT; ++i) {
     switch (events[i]) {
       case PressEvent::Short:
-        if (LOG_INPUT) Serial.printf("pad%d %s\n", i + 1, PAD_NAMES[i]);
-        triggerPad(i, /*log_to_loop=*/true, now);
+        if (LOG_INPUT) logPadHit(i, velocity[i]);
+        triggerPad(i, velocity[i], /*log_to_loop=*/true, now);
         break;
       case PressEvent::Long:
         if (LOG_INPUT) Serial.printf("pad%d hold\n", i + 1);
@@ -147,7 +168,7 @@ void handlePads(uint32_t now) {
         if (samples::cycle(i)) {
           last_pad             = i;
           sample_changed_frame = true;
-          play(i);
+          play(i, FULL_VELOCITY);
         }
         break;
       case PressEvent::None:
@@ -187,6 +208,8 @@ void setup() {
   // Mono in, stereo out. The decoder re-notifies this on every file, so the
   // "from" side follows whatever is actually playing.
   conv.begin(AudioInfo(44100, 1, 16), info.channels);
+  hit_gain.begin(info);
+  hit_gain.setVolumeControl(gain_is_amplitude);  // after begin(), which sets its own
 
   // Everything below claims pins after the codec: out.begin() sets GPIO 21 as
   // its amp enable, and also sets the board's key pins (5, 18, 19, 23) and LED
@@ -203,7 +226,8 @@ void setup() {
   if (digitalRead(PIN_FS_PRIMARY) == LOW) {
     // The board pulls IO21 down (R51, on the speaker-amp enable), which beats
     // the internal pull-up. Without the 1 kΩ pull-up FS1 reads pressed at rest.
-    Serial.println("pedal: FS1 (IO21) reads pressed at boot. Fit its 1 kΩ pull-up, or let go of it");
+    // It's ignored until it reads released, so this can't start a recording.
+    Serial.println("pedal: FS1 (IO21) reads pressed at boot, ignored until released. Fit its 1 kΩ pull-up");
   }
 
   store.load(looper);  // comes back Stopped, or stays Empty
@@ -228,7 +252,7 @@ void loop() {
   int n = looper.tick(now, ev_buf, 16);
   for (int i = 0; i < n; ++i) {
     uint8_t pad = ev_buf[i].pad;
-    if (pad < pads::COUNT) triggerPad(pad, /*log_to_loop=*/false, now);
+    if (pad < pads::COUNT) triggerPad(pad, ev_buf[i].velocity, /*log_to_loop=*/false, now);
   }
 
   copier.copy();
@@ -245,6 +269,7 @@ void loop() {
   snap.layers         = looper.layerCount();
   snap.muted          = looper.isMuted();
   snap.pad_hits       = pad_hits_frame;
+  for (int i = 0; i < pads::COUNT; ++i) snap.pad_velocity[i] = pad_velocity_frame[i];
   snap.sample_name    = samples::name(last_pad);
   snap.sample_index   = (uint8_t)samples::index(last_pad);
   snap.sample_count   = (uint8_t)samples::count(last_pad);

@@ -40,6 +40,9 @@ UiSnapshot       shared;
 ui::VolumeSink   sink    = nullptr;
 float            pot_ema = 0.0f;
 
+volatile int   pot_counts  = 0;     // for ui::pot()
+volatile float pot_applied = 0.0f;
+
 float readPot() { return scaleVolume(analogRead(PIN_POT)); }
 
 int16_t    input_block[1024];  // 512 stereo frames, one DMA buffer
@@ -97,6 +100,7 @@ void uiTask(void*) {
 
     int   counts = analogRead(PIN_POT);
     float raw    = scaleVolume(counts);
+    pot_counts   = counts;
 
     pot_ema += POT_ALPHA * (raw - pot_ema);
     if (fabsf(pot_ema - reported) > POT_DEADBAND) {
@@ -106,7 +110,8 @@ void uiTask(void*) {
 
     if (sink && fabsf(reported - applied) > POT_DEADBAND) {
       sink(reported);
-      applied = reported;
+      applied     = reported;
+      pot_applied = applied;
     }
 
     if (LOG_POT) {
@@ -166,6 +171,8 @@ bool ui::begin(VolumeSink volume_sink) {
                           /*core=*/0);
   return ok;
 }
+
+ui::PotReading ui::pot() { return {pot_counts, pot_applied}; }
 
 void ui::publish(const UiSnapshot& s) {
   portENTER_CRITICAL(&mux);

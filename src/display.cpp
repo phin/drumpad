@@ -128,11 +128,16 @@ void display::render(const UiSnapshot& s, Overlay overlay) {
     oled.printf("L%u", (unsigned)s.layers);
   }
 
-  // Pad activity: outline normally, filled on a hit.
+  // Pad activity: an outline, filled from the bottom on a hit as far as its
+  // velocity goes, so a soft hit shows as a sliver and a full one fills it.
   for (int i = 0; i < 3; ++i) {
     int x = i * 12;
-    if (s.pad_hits & (1 << i)) oled.fillRect(x, 18, 9, 5, SSD1306_WHITE);
-    else                       oled.drawRect(x, 18, 9, 5, SSD1306_WHITE);
+    oled.drawRect(x, 18, 9, 5, SSD1306_WHITE);
+    if (s.pad_hits & (1 << i)) {
+      int h = (s.pad_velocity[i] * 5 + 127) / 255;
+      if (h < 1) h = 1;
+      oled.fillRect(x, 23 - h, 9, h, SSD1306_WHITE);
+    }
   }
 
   switch (overlay) {

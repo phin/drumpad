@@ -8,9 +8,10 @@ void setUp() {}
 void tearDown() {}
 
 // A PCF8575 seen from its pins: watches the lines, answers its address, and
-// shifts out P00–P07 then P10–P17 for as long as the master ACKs.
+// shifts out P00–P07 then P10–P17 for as long as the master ACKs. Written
+// bytes are collected in `received`, ACKed up to `accept` of them.
 struct Pcf8575Sim {
-  enum State { Idle, Addr, AckAddr, Tx, MasterAck, Ignore };
+  enum State { Idle, Addr, AckAddr, Tx, MasterAck, Rx, AckRx, Ignore };
 
   uint8_t  addr        = 0x20;
   uint16_t port        = 0xFFFF;
@@ -21,6 +22,10 @@ struct Pcf8575Sim {
   uint8_t  tx          = 0;
   int      byte_index  = 0;
   bool     master_ack  = false;
+  bool     reading     = false;
+  uint8_t  received[8] = {};
+  int      rx_count    = 0;
+  int      accept      = 8;
   int      starts = 0, stops = 0;
 
   void lines(bool s0, bool c0, bool s1, bool c1) {
@@ -39,7 +44,7 @@ struct Pcf8575Sim {
   }
 
   void rising(bool sda) {
-    if (st == Addr) shift = (shift << 1) | sda, ++bits;
+    if (st == Addr || st == Rx) shift = (shift << 1) | sda, ++bits;
     else if (st == MasterAck) master_ack = !sda;
   }
 
@@ -54,14 +59,31 @@ struct Pcf8575Sim {
     switch (st) {
       case Addr:
         if (bits == 8) {
-          bool mine = (shift >> 1) == addr && (shift & 1);
+          bool mine   = (shift >> 1) == addr;
+          reading     = shift & 1;
           st          = mine ? AckAddr : Ignore;
           sda_release = !mine;
         }
         break;
       case AckAddr:
-        byte_index = 0;
-        sendNextByte();
+        if (reading) {
+          byte_index = 0;
+          sendNextByte();
+        } else {
+          st = Rx, bits = 0, shift = 0, sda_release = true;
+        }
+        break;
+      case Rx:
+        if (bits == 8) {
+          bool ack = rx_count < accept;
+          if (ack && rx_count < 8) received[rx_count] = shift;
+          if (ack) ++rx_count;
+          st          = ack ? AckRx : Ignore;
+          sda_release = !ack;
+        }
+        break;
+      case AckRx:
+        st = Rx, bits = 0, shift = 0, sda_release = true;
         break;
       case Tx:
         if (bits < 8) sda_release = (tx >> (7 - bits++)) & 1;
@@ -234,6 +256,59 @@ void test_begin_clocks_free_a_slave_stuck_mid_byte() {
   TEST_ASSERT_TRUE(bus.read(0x20, b, 2));  // and the bus works afterwards
 }
 
+void test_a_write_sends_each_byte_after_the_address() {
+  reset();
+  BitBangI2c bus(io);
+  const uint8_t b[3] = {0x01, 0xC3, 0xE3};
+  TEST_ASSERT_TRUE(bus.write(0x20, b, 3));
+  TEST_ASSERT_EQUAL_INT(3, chip.rx_count);
+  TEST_ASSERT_EQUAL_HEX8_ARRAY(b, chip.received, 3);
+  TEST_ASSERT_EQUAL_INT(1, chip.starts);
+  TEST_ASSERT_EQUAL_INT(1, chip.stops);
+  TEST_ASSERT_TRUE(io.idle());
+}
+
+void test_a_write_then_a_read_both_work() {
+  reset();
+  chip.port = 0xBEEF;
+  BitBangI2c bus(io);
+  const uint8_t ptr = 0x00;
+  uint8_t       b[2];
+  TEST_ASSERT_TRUE(bus.write(0x20, &ptr, 1));
+  TEST_ASSERT_TRUE(bus.read(0x20, b, 2));
+  TEST_ASSERT_EQUAL_HEX8(0xEF, b[0]);
+  TEST_ASSERT_EQUAL_HEX8(0xBE, b[1]);
+}
+
+void test_a_write_to_a_wrong_address_is_a_nack() {
+  reset();
+  chip.addr = 0x48;
+  BitBangI2c bus(io);
+  const uint8_t b = 0x01;
+  TEST_ASSERT_FALSE(bus.write(0x20, &b, 1));
+  TEST_ASSERT_EQUAL_INT(0, chip.rx_count);
+  TEST_ASSERT_TRUE(io.idle());
+}
+
+void test_a_refused_data_byte_fails_the_write() {
+  reset();
+  chip.accept = 1;
+  BitBangI2c bus(io);
+  const uint8_t b[3] = {0x01, 0xC3, 0xE3};
+  TEST_ASSERT_FALSE(bus.write(0x20, b, 3));
+  TEST_ASSERT_EQUAL_INT(1, chip.rx_count);
+  TEST_ASSERT_EQUAL_INT(1, chip.stops);  // the bus is still handed back
+  TEST_ASSERT_TRUE(io.idle());
+}
+
+void test_a_write_on_a_shorted_data_line_fails() {
+  reset();
+  io.sda_stuck = true;
+  BitBangI2c bus(io);
+  const uint8_t b = 0x01;
+  TEST_ASSERT_FALSE(bus.write(0x20, &b, 1));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_reads_both_port_bytes_low_byte_first);
@@ -246,5 +321,10 @@ int main() {
   RUN_TEST(test_a_shorted_clock_fails_fast);
   RUN_TEST(test_a_shorted_data_line_fails);
   RUN_TEST(test_begin_clocks_free_a_slave_stuck_mid_byte);
+  RUN_TEST(test_a_write_sends_each_byte_after_the_address);
+  RUN_TEST(test_a_write_then_a_read_both_work);
+  RUN_TEST(test_a_write_to_a_wrong_address_is_a_nack);
+  RUN_TEST(test_a_refused_data_byte_fails_the_write);
+  RUN_TEST(test_a_write_on_a_shorted_data_line_fails);
   return UNITY_END();
 }

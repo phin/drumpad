@@ -10,6 +10,7 @@ SHARED = {"oled_sda": "PIN_OLED_SDA", "oled_scl": "PIN_OLED_SCL", "fs_primary": 
 FIRMWARE = {
     "buttons": {**SHARED, "pad1": "PIN_PAD1", "pad2": "PIN_PAD2", "pad3": "PIN_PAD3"},
     "guitar": {**SHARED, "guitar_sda": "PIN_GUITAR_SDA", "guitar_scl": "PIN_GUITAR_SCL"},
+    "velocity": {**SHARED, "guitar_sda": "PIN_GUITAR_SDA", "guitar_scl": "PIN_GUITAR_SCL"},
 }
 
 

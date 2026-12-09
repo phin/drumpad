@@ -37,12 +37,18 @@ constexpr int PIN_PAD1 = 19;  // KEY3 — also drives onboard LED5, free hit tic
 constexpr int PIN_PAD2 = 23;  // KEY4
 constexpr int PIN_PAD3 = 18;  // KEY5
 
-// Drum pads, guitar build (the default). Three FSRs on the guitar are read by a
-// PCF8575 over a 4-wire cable, on a bit-banged I2C bus of its own on the two
-// pins the button pads free up. Its own bus keeps the long, slow cable away
-// from the OLED's 400 kHz bus. Pressing KEY4 or KEY5 stalls this bus.
+// Drum pads, guitar build (the default). Three FSRs on the guitar are read
+// over a 4-wire cable, on a bit-banged I2C bus of its own on the two pins the
+// button pads free up. Its own bus keeps the long, slow cable away from the
+// OLED's 400 kHz bus. Pressing KEY4 or KEY5 stalls this bus.
+//
+// An ADS1115 reads how hard each pad is hit; each FSR is the bottom leg of a
+// divider with 10 kΩ to 3V3. Without one, a PCF8575 reads the pads as on/off.
+// Whichever answers at boot is used, the ADS1115 first.
 constexpr int     PIN_GUITAR_SDA = 23;
 constexpr int     PIN_GUITAR_SCL = 18;
+constexpr uint8_t ADS_ADDR       = 0x48;  // ADS1115, ADDR to GND
+constexpr uint8_t ADS_PAD_CHANNELS[3] = {0, 1, 2};  // A0 kick, A1 snare, A2 hat
 constexpr uint8_t GUITAR_ADDR    = 0x20;  // PCF8575, A0–A2 to GND
 constexpr uint8_t GUITAR_PAD_BITS[3] = {0, 1, 2};  // P00 kick, P01 snare, P02 hat
 

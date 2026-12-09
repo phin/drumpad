@@ -17,6 +17,14 @@ using VolumeSink = void (*)(float);
 // runs, since the pot and status LED do not depend on the panel.
 bool begin(VolumeSink sink);
 
+// The pot's latest raw reading, and the volume last handed to the codec. For
+// logging from the audio core: two word-sized reads, so no lock.
+struct PotReading {
+  int   counts;
+  float volume;
+};
+PotReading pot();
+
 // Called from the audio core. Pad-hit bits accumulate until the UI core has
 // drawn them, so a hit landing between frames is never dropped.
 void publish(const UiSnapshot& s);

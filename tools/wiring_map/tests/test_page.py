@@ -1,4 +1,4 @@
-"""The rendered page: deterministic, committed copy current, guitar tab first."""
+"""The rendered page: deterministic, committed copy current, ADS1115 tab first."""
 
 import os
 import pathlib
@@ -30,11 +30,11 @@ class Page(unittest.TestCase):
                 if run.stdout.decode("utf-8") != self.html:
                     self.fail(f"output differs under PYTHONHASHSEED={seed}")
 
-    def test_guitar_tab_opens_first(self):
+    def test_velocity_tab_opens_first(self):
         tabs = re.findall(r'class="tab" data-version="(\w+)" aria-pressed="(\w+)"', self.html)
-        self.assertEqual(tabs, [("guitar", "true"), ("buttons", "false")])
+        self.assertEqual(tabs, [("velocity", "true"), ("guitar", "false"), ("buttons", "false")])
         shown = re.findall(r'<section class="version" data-version="(\w+)" aria-label="[^"]*"( hidden)?>', self.html)
-        self.assertEqual(shown, [("guitar", ""), ("buttons", " hidden")])
+        self.assertEqual(shown, [("velocity", ""), ("guitar", " hidden"), ("buttons", " hidden")])
 
     def test_checkbox_ids_unique(self):
         ids = re.findall(r'type="checkbox" id="([^"]+)"', self.html)

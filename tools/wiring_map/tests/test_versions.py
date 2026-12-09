@@ -1,4 +1,4 @@
-"""Both versions' drawing data: ids, holes, header pins. Each check also runs on broken data."""
+"""Every version's drawing data: ids, holes, header pins. Each check also runs on broken data."""
 
 import unittest
 
@@ -11,16 +11,19 @@ from .checks import HOLES, built
 COMMON_LEGS = {"oled": ["a1", "a2", "a3", "a4"], "pot": ["a8", "a9", "a10"], "led": ["a27", "a28"], "res": ["b28", "b30"],
                "pu-fs1": ["j12", "bottom red rail gap 11"],
                "p-rbridge": ["top red rail gap 28", "bottom red rail gap 28"]}
+GUITAR_LINK = {"pu-sda": ["b18", "top red rail gap 17"], "pu-scl": ["b23", "top red rail gap 22"]}
 LEGS = {
     "buttons": {**COMMON_LEGS, "pad1": ["e13", "f13", "e15", "f15"], "pad2": ["e18", "f18", "e20", "f20"],
                 "pad3": ["e23", "f23", "e25", "f25"]},
-    "guitar": {**COMMON_LEGS, "pu-sda": ["b18", "top red rail gap 17"], "pu-scl": ["b23", "top red rail gap 22"]},
+    # the two modules put VCC and GND in opposite order, so their cable conductors swap columns
+    "guitar": {**COMMON_LEGS, **GUITAR_LINK, "c-vcc": ["bottom red rail gap 25"], "c-gnd": ["bottom blue rail gap 26"]},
+    "velocity": {**COMMON_LEGS, **GUITAR_LINK, "c-vcc": ["bottom red rail gap 26"], "c-gnd": ["bottom blue rail gap 25"]},
 }
 
 
 class Builds(unittest.TestCase):
-    def test_both_versions_build_guitar_first(self):
-        self.assertEqual(list(built()), ["guitar", "buttons"])
+    def test_every_version_builds_velocity_first(self):
+        self.assertEqual(list(built()), ["velocity", "guitar", "buttons"])
         for key, (v, svg) in built().items():
             with self.subTest(version=key):
                 self.assertEqual(v.key, key)

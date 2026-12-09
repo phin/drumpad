@@ -13,6 +13,7 @@ struct UiSnapshot {
   uint8_t   layers      = 0;
   bool      muted       = false;
   uint8_t   pad_hits    = 0;     // bitmask; bit N set = pad N struck since last frame
+  uint8_t   pad_velocity[3] = {255, 255, 255};  // each pad's latest hit, 1..255
   float     volume      = 0.0f;  // 0..1
 
   // Sample bank of the most recently struck pad. sample_name points into

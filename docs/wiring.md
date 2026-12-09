@@ -4,8 +4,9 @@ Board: **AI-Thinker ESP32-Audio-Kit V2.2** (ESP32-A1S module, ES8388 codec).
 Taken from the board's own pinout card — see [What's reachable](#whats-reachable).
 
 **Interactive map: [`wiring-map.html`](wiring-map.html).** Open it in a browser.
-The guitar tab comes first, buttons second. Tap any wire to see both of its
-ends; each version has a checklist to tick off as you go.
+It has a tab per version: the ADS1115 guitar unit first, then the PCF8575 guitar
+unit, then the buttons breadboard. Tap any wire to see both of its ends; each
+version has a checklist to tick off as you go.
 
 ---
 
@@ -16,12 +17,19 @@ Stage 3 differs.
 
 | Build | Flash with | Pads |
 |---|---|---|
-| **`guitar`** — default | `pio run -t upload` | three FSRs on the guitar, read by a PCF8575 over a 4-wire cable |
+| **`guitar`** — default | `pio run -t upload` | three FSRs on the guitar, read by an ADS1115 (velocity) or a PCF8575 (on/off) over a 4-wire cable |
 | **`buttons`** | `pio run -e buttons -t upload` | three tact switches on the breadboard, paralleling onboard KEY3/KEY4/KEY5 |
 
+The guitar build has two guitar units, and one firmware drives either: at boot
+it looks for an ADS1115 at 0x48, then a PCF8575 at 0x20. The **ADS1115** reads
+how hard each pad is hit, so soft taps play quieter. The **PCF8575** only reads
+pressed or not. The pedal side is identical; only the module on the guitar
+differs.
+
 **Guitar build parts:** OLED, B10k pot (10 kΩ linear), LED + 220 Ω, two momentary footswitches,
-a 1 kΩ pull-up for FS1, a PCF8575 module, 3 FSRs, 2 × 2.2 kΩ, a 4-conductor
-cable, a 1/4" output jack and a 3.5 mm stereo cable to cut.
+a 1 kΩ pull-up for FS1, 3 FSRs, 2 × 2.2 kΩ, a 4-conductor cable, a 1/4" output
+jack and a 3.5 mm stereo cable to cut. Then either an ADS1115 module and
+3 × 10 kΩ (4.7–10 kΩ all work), or a PCF8575 module.
 
 **Buttons build parts:** OLED, B10k pot (10 kΩ linear), LED + 220 Ω, two momentary
 footswitches, a 1 kΩ pull-up for FS1, three 4-pin tact switches. Headphones are
@@ -313,10 +321,10 @@ are — they now carry the guitar bus.
 | SCL jumper | `a23` | ESP32 **IO18** — main |
 | 2.2 kΩ pull-up, bands red-red-red | `b18` | **top red** rail |
 | 2.2 kΩ pull-up, bands red-red-red | `b23` | **top red** rail |
-| Cable SDA | `e18` | PCF8575 **SDA** |
-| Cable SCL | `e23` | PCF8575 **SCL** |
-| Cable 3V3 | **bottom red** rail | PCF8575 **VCC** |
-| Cable GND | **bottom blue** rail | PCF8575 **GND** |
+| Cable SDA | `e18` | module **SDA** |
+| Cable SCL | `e23` | module **SCL** |
+| Cable 3V3 | **bottom red** rail | module **VDD** (ADS1115) or **VCC** (PCF8575) |
+| Cable GND | **bottom blue** rail | module **GND** |
 
 The cable's 3V3 comes from the bottom red rail, which the power bridge in
 [the board connections](#the-board-connections-done-once) already feeds.
@@ -325,7 +333,46 @@ The cable's 3V3 comes from the bottom red rail, which the power bridge in
 Avoid 1 kΩ here: it's too strong for I²C, putting each chip right at the 3 mA
 it's rated to sink when it pulls a line low.
 
-**On the guitar:**
+**On the guitar, ADS1115 (velocity):**
+
+| Part | One end | Other end |
+|---|---|---|
+| Short link | **ADDR** | **GND** → address 0x48 |
+| 10 kΩ, bands brown-black-orange | **A0** | **VDD** |
+| 10 kΩ | **A1** | **VDD** |
+| 10 kΩ | **A2** | **VDD** |
+| FSR 1 — kick | either lead | **A0** |
+| FSR 2 — snare | either lead | **A1** |
+| FSR 3 — hat | either lead | **A2** |
+| All three FSRs | the other leads, joined | **ADDR**, which the link grounds (or straight to **GND**) |
+
+- **Each pad is a divider.** At rest the FSR is open and its A pin sits near
+  3.3 V; a hit pulls the pin down, further the harder you hit. The firmware
+  takes the resting reading as silence, so there's no calibration step.
+- **Go by the module's labels.** Leave ALRT and A3 unconnected. An ADS1015
+  wires up the same and works with the same firmware.
+- **FSRs have no polarity**, and **don't solder to an FSR's tail** — heat
+  melts it. Plug the tail into a connector and solder to that.
+
+**Before powering up, ADS1115:** meter on resistance, guitar unplugged. A0 to
+VDD reads about 10 kΩ, the resistor. A0 to GND reads very high at rest and
+drops to a few kΩ while you press the kick pad. A1 is the snare, A2 the hat.
+A pad that already reads low at rest is pinched by its mounting: it still
+works, with less range.
+
+✅ **Confirm, ADS1115:** plug the guitar in, then power up. Serial prints
+`guitar: ADS1115 answering at 0x48, pads sense how hard they're hit` during
+boot. Tap a pad softly, then hard: each hit logs a line like
+`pad1 kick   vel  87 (-15.9 dB)  vol  62% = -15.0 dB  (pot raw 2540/4095)`,
+with `vel` running from 1 to 255, and the OLED block fills further for a
+harder hit.
+
+If soft taps don't register or hard ones never reach 255, the thresholds are
+`ON_PRESSURE` and `FULL_PRESSURE` in `src/strike.h`; tune them from those log
+lines. The pedal looks for the ADS1115 only at boot, so a guitar plugged in
+later stays silent until the next power-up.
+
+**On the guitar, PCF8575 (on/off):**
 
 | Part | Lead | Goes to |
 |---|---|---|
@@ -350,23 +397,25 @@ it's rated to sink when it pulls a line low.
 TRRS-style connector slides across neighbouring contacts on the way in and
 shorts 3V3 to GND for a moment.
 
-**Before powering up:** red against blue still gives no steady beep. Meter
-across each FSR's two leads: open unpressed, and on the resistance setting a
-press shows a few kΩ.
+**Before powering up, PCF8575:** red against blue still gives no steady beep.
+Meter across each FSR's two leads: open unpressed, and on the resistance
+setting a press shows a few kΩ.
 
-✅ **Confirm:** serial prints `guitar: PCF8575 answering at 0x20` during boot
-and `guitar: connected (0x20)` just after `pedal: ready`. Press an FSR: serial
-prints `pad1 kick` and the matching OLED block fills.
+✅ **Confirm, PCF8575:** serial prints `guitar: PCF8575 answering at 0x20,
+pads are on/off` during boot and `guitar: connected (PCF8575 at 0x20)` just
+after `pedal: ready`. Press an FSR: serial prints `pad1 kick` and the matching
+OLED block fills.
 
 | Serial says | Look at |
 |---|---|
-| `guitar: no PCF8575 at 0x20 yet — pads wake up when it answers` | the cable, the module's VCC/GND, A0–A2 |
+| `guitar: no ADS1115 at 0x48 or PCF8575 at 0x20 yet — …` | the cable, the module's power and GND, its address pins. An ADS1115 must be plugged in before power-up |
 | `guitar: IO23/IO18 stuck low — check the cable, the pull-ups, and KEY4/KEY5` | SDA or SCL shorted to GND, a missing pull-up, a finger on KEY4/KEY5 |
-| `guitar: lost the PCF8575 at 0x20 — check the cable` | the cable came loose while running |
+| `guitar: lost the ADS1115 at 0x48 — check the cable` (or the PCF8575) | the cable came loose while running |
 
-The firmware polls every 2 ms and ignores a garbled read. It rides out up to
-five failed reads in a row before treating the guitar as unplugged and
-releasing its pads, so a single glitch mid-hold doesn't re-strike a pad.
+Either unit rides out up to five failed reads in a row before treating the
+guitar as unplugged and releasing its pads, so a single glitch mid-hold
+doesn't re-strike a pad. The PCF8575 is polled every 2 ms; the ADS1115 reads
+each pad about every 9 ms, on a task of its own.
 
 ---
 
@@ -508,12 +557,13 @@ The guitar build splits across two places, and the split is decided by what
 
 | Anchored to the floor unit | Travels to the guitar |
 |---|---|
-| **OLED** — I²C at 400 kHz dies over a long cable | **Pads** — the PCF8575 reads them on the guitar and sends slow I²C down the cable |
+| **OLED** — I²C at 400 kHz dies over a long cable | **Pads** — the ADS1115 (or PCF8575) reads them on the guitar and sends slow I²C down the cable |
 | **Pot** — high-impedance analog, picks up hum | |
 
 So the board lives in the **floor unit** with the OLED, the pot, the
 footswitches, the power and the 1/4" output. The guitar carries the FSRs and
-the PCF8575, and four conductors join them.
+their module, and four conductors join them. The FSRs' analog voltages never
+leave the guitar; only I²C travels.
 
 ```
    GUITAR UNIT                                  FLOOR UNIT (pedal enclosure)
@@ -521,7 +571,7 @@ the PCF8575, and four conductors join them.
    │  FSR 1  kick      │                        │  ESP32-Audio-Kit V2.2      │
    │  FSR 2  snare     │   4-conductor cable    │  OLED   ·  Pot  ·  LED     │
    │  FSR 3  hat       │ ═══════════════════════│  FS1 REC/PLAY              │
-   │  PCF8575 · 0x20   │   SDA SCL 3V3 GND      │  FS2 STOP/CLEAR            │
+   │  ADS1115 · 0x48   │   SDA SCL 3V3 GND      │  FS2 STOP/CLEAR            │
    └───────────────────┘                        └──────────┬─────────────────┘
                                                            │ 1/4" to amp
                                                            ▼
@@ -669,15 +719,16 @@ room for roughly 70 more sounds. Add them under `data/` and re-flash.
 
 ### Why the LED is one colour
 
-The status LED gets exactly one pin, so state is encoded in rhythm:
+The status LED gets exactly one pin, so state is encoded in rhythm. It's
+dimmed with PWM, so each rhythm fades rather than switching:
 
 | State | LED |
 |---|---|
 | Recording | solid |
-| Overdubbing | fast blink, ~5 Hz |
-| Playing | short pulse at the top of each loop — it beats time |
-| Stopped | slow heartbeat |
-| Empty | dark, brief tick on each pad hit |
+| Overdubbing | quick pulse, 2.5 a second |
+| Playing | flash on each loop's downbeat, fading out — it beats time |
+| Stopped | slow, dim breathing |
+| Empty | dark; each pad hit flashes and fades |
 
 The spare IO15 could carry a second colour instead of a third footswitch.
 
@@ -847,29 +898,23 @@ per-hit I2S reconfiguration pop.
 
 ---
 
-## Velocity upgrade path
+## Velocity
 
-The PCF8575 says pressed or not pressed, nothing more. Velocity needs an analog
-read of each FSR, and **native pins cannot do it**: three FSRs need three ADC
-channels, and IO13, the only one both reachable and safe, is the pot.
+Built: the ADS1115 guitar unit in [Stage 3](#stage-3--guitar-link--guitar-build).
+Native pins couldn't do it: three FSRs need three ADC channels, and IO13, the
+only one both reachable and safe, is the pot. So the analog reads happen on the
+guitar and only I²C travels.
 
-**Add an ADS1015 to the guitar unit, on the same guitar bus** — address 0x48,
-no clash with the PCF8575 at 0x20. Wire each FSR as the bottom leg of a divider
-with 10k to 3V3, into one of its four single-ended channels. The analog
-voltages stay on the guitar; only I²C travels.
+The firmware reads A0, A1 and A2 in turn with single-shot conversions at 860
+samples per second, so each pad comes round about every 9 ms. A hit fires at
+its peak, not its first edge, and that peak sets the velocity: 1 to 255,
+linear in pressure, which plays the sample from 24 dB down to full. Loops keep
+each hit's velocity. The details are in `src/strike.h` and
+`src/velocity_pads.h`.
 
-The **ADS1015 is the 12-bit sibling of the ADS1115, and here that's the right
-trade**: velocity ends up as a handful of usable steps no matter what, while the
-ADS1015's **3300 SPS against the ADS1115's 860** is the number that decides how
-late a hit lands — ~0.9 ms of conversion for a three-channel sweep instead of
-~3.5 ms. At ≤100 kHz the register traffic for each read adds the better part of
-a millisecond on top, so measure the real sweep. Same pinout, same registers,
-same library — only the `Adafruit_ADS1015` class and the ×16 LSB scaling
-differ.
-
-Code change is confined to the pad read: swap the PCF8575 read in
-`pads_guitar.cpp` for a threshold on the ADS1015 sample, then pass the
-magnitude above threshold into `play()` as a velocity.
+An **ADS1015** works unchanged: same pins, same registers, readings on the
+same scale. Its faster conversions don't speed anything up, since the firmware
+allows every conversion the ADS1115's time.
 
 **The old bus problem is gone.** Pads on I²C once meant sharing `Wire1` with
 the OLED, where a ~15 ms frame would have jittered every hit's timestamp. The

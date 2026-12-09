@@ -22,6 +22,7 @@ struct FakeBus : I2cBus {
     buf[1] = port >> 8;
     return true;
   }
+  bool write(uint8_t, const uint8_t*, size_t) override { return ok; }
 };
 
 static FakeBus    bus;
