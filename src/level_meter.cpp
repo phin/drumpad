@@ -2,15 +2,6 @@
 
 #include <math.h>
 
-uint16_t peakAbs(const int16_t* samples, size_t count) {
-  int peak = 0;
-  for (size_t i = 0; i < count; ++i) {
-    int v = samples[i] < 0 ? -(int)samples[i] : samples[i];
-    if (v > peak) peak = v;
-  }
-  return peak > 32767 ? 32767 : (uint16_t)peak;
-}
-
 void LevelMeter::update(uint16_t peak, uint32_t now_ms) {
   if (started_) {
     db_ -= FALL_DB_PER_S * (float)(now_ms - last_ms_) / 1000.0f;

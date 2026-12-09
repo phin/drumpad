@@ -1,14 +1,10 @@
 #pragma once
-#include <stddef.h>
 #include <stdint.h>
 
-// Largest |sample| in a block of 16-bit samples, channels interleaved or not.
-// -32768 counts as 32767 so the result always fits.
-uint16_t peakAbs(const int16_t* samples, size_t count);
-
-// The guitar input level for the OLED. Fed one block peak per frame, it reports
-// 0..1 on a dB scale: an instant rise, a steady fall so a strum stays readable,
-// and a clip flag held long enough to notice.
+// The guitar input level for the OLED. Fed one peak per frame, the largest
+// mixBlock() (guitar_mix.h) saw since the last, it reports 0..1 on a dB scale:
+// an instant rise, a steady fall so a strum stays readable, and a clip flag
+// held long enough to notice.
 class LevelMeter {
 public:
   static constexpr float    FLOOR_DB     = -48.0f;  // empty bar

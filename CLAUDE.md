@@ -1,6 +1,6 @@
 # drumpad
 
-Guitar drum + looper pedal built on an **AI-Thinker ESP32-Audio-Kit V2.2** (ES8388 codec). Three pads trigger WAV samples streamed from LittleFS through the codec's headphone jack; two footswitches drive an event-log looper; an SSD1306 OLED and a single-colour status LED report state; a pot sets output volume.
+Guitar drum + looper pedal built on an **AI-Thinker ESP32-Audio-Kit V2.2** (ES8388 codec). Three pads trigger WAV samples streamed from LittleFS through the codec's headphone jack, mixed with the guitar from LINE IN; two footswitches drive an event-log looper; an SSD1306 OLED and a single-colour status LED report state; a pot sets output volume.
 
 The pads are three FSRs on the guitar, read by an ADS1115 over a 4-wire cable, so each hit has a velocity — the default build, `env:guitar`. A guitar unit with the earlier PCF8575 still works, as on/off pads: the firmware uses whichever answers at boot. A second build, `env:buttons`, keeps the breadboard tact switches for bench testing. See **FSR pads and velocity**.
 
@@ -127,26 +127,34 @@ The breadboard is drawn as Phin's is: rows 1–30 left to right; top rails from 
 | `src/display.{h,cpp}` | SSD1306 rendering |
 | `src/statusled.{h,cpp}`, `led_pattern.{h,cpp}` | The LED pin, and the pattern as a pure function |
 | `src/volume.h` | Pot counts → codec volume |
-| `src/codec_monitor.{h,cpp}` | The ES8388 register writes that route LINE IN into the output mixers |
+| `src/codec_input.{h,cpp}` | The ES8388 register writes that set up LINE IN for the ADC |
+| `src/guitar_mix.{h,cpp}` | One block of output: the guitar plus the drums, and the guitar's peak |
+| `src/byte_fifo.h` | The queue between the drum chain and the audio loop |
 | `src/level_meter.{h,cpp}` | Block peak → the OLED's input meter, with fall and clip hold |
 | `src/uistate.h` | `UiSnapshot`, the audio-core → UI-core payload |
 
-**Logic is kept hardware-free so it can be tested.** `press`, `looper`, `velocity_pads`, `strike`, `ads1115`, `velocity.h`, `guitar_pads`, `i2c_bitbang`, `led_pattern`, `sample_names`, `codec_monitor`, `level_meter` and `volume.h` include no Arduino headers; `env:native` compiles them and `test/` covers them. Anything touching Arduino, LittleFS or a GPIO stays in a thin wrapper (`buttons`, `loop_store`, `pads_*`, `statusled`, `samples`). Keep new logic on the pure side.
+**Logic is kept hardware-free so it can be tested.** `press`, `looper`, `velocity_pads`, `strike`, `ads1115`, `velocity.h`, `guitar_pads`, `i2c_bitbang`, `led_pattern`, `sample_names`, `codec_input`, `guitar_mix`, `byte_fifo`, `level_meter` and `volume.h` include no Arduino headers; `env:native` compiles them and `test/` covers them. Anything touching Arduino, LittleFS or a GPIO stays in a thin wrapper (`buttons`, `loop_store`, `pads_*`, `statusled`, `samples`). Keep new logic on the pure side.
 
 Audio chain:
 
 ```
-File (LittleFS)  →  StreamCopy  →  EncodedAudioStream(WAVDecoder)
-                 →  ChannelFormatConverterStream  →  VolumeStream  →  I2SCodecStream(AudioKitEs8388V1)
+Drums:   File (LittleFS) → StreamCopy → EncodedAudioStream(WAVDecoder)
+                         → ChannelFormatConverterStream → VolumeStream → DrumSink → ByteFifo
+Guitar:  I2S RX (ADC, LINE IN) ──┐
+Drums:   ByteFifo ───────────────┴→ mixBlock() → I2S TX (DAC) → PHONES
 ```
 
-Re-triggering calls `play(pad, velocity)`, which closes the current `File`, opens the pad's active sample via `samples::open()`, sets the `VolumeStream` to `velocityGain(velocity)`, calls `decoder.begin()` to reset the WAV header parser, and reuses the same `StreamCopy`. Single voice — a new hit cuts the old one.
+`pumpAudio()` in `main.cpp` runs once per `loop()`. It reads one 64-frame block from the ADC, and that wait is what paces `loop()` at the sample rate, every 1.45 ms. It tops the drum queue up with `copier.copy()` only as far as the block needs, mixes with `mixBlock()`, and writes with a zero timeout. A full output queue drops the block instead of letting the guitar's delay grow, and serial logs `audio: N block(s) dropped so far`.
 
-**The `VolumeStream` is attached as a plain `Print`** (`static_cast<Print&>(out)`). Given the codec as an `AudioStream`, it registers for format changes and would pass a mono file's on to the codec, turning it mono. It uses a `LinearVolumeControl`, set after `begin()` (which installs its own curve), since `velocityGain()` already works in dB. At full velocity it passes samples straight through.
+Re-triggering calls `play(pad, velocity)`, which closes the current `File`, clears the drum queue, opens the pad's active sample via `samples::open()`, sets the `VolumeStream` to `velocityGain(velocity) × DRUM_LEVEL`, calls `decoder.begin()` to reset the WAV header parser, and reuses the same `StreamCopy`. Single voice — a new hit cuts the old one.
+
+**The drum chain ends in `DrumSink`, a plain `Print`** that fills the queue. Given an `AudioStream` instead, the `VolumeStream` would register for format changes and pass a mono file's on. It uses a `LinearVolumeControl`, set after `begin()` (which installs its own curve), since `velocityGain()` already works in dB.
 
 **The converter is what makes mono samples safe.** Files are mono to halve their size, but the codec always runs stereo (`AudioInfo info(44100, 2, 16)`). `ChannelFormatConverterStream` widens whatever the decoder produces, re-configuring its input side on each file's `setAudioInfo` while the codec's channel count never changes. Consequence: a stereo WAV dropped in `data/` also just works, with no per-hit I2S reconfiguration pop.
 
-**Known latency issue, not yet fixed.** The I2S driver keeps 6 × 512 frames ≈ 70 ms queued, and `copier.copy()` blocks until there's room. So during playback `loop()` runs about every 11.6 ms, and a new hit is heard behind whatever is still queued: up to ~70 ms late. Smaller `buffer_count`/`buffer_size` in the I2S config is the likely fix. Tune it by ear, watching for underruns during LittleFS writes.
+**Latency.** The I2S driver runs 4 DMA buffers of 64 frames each way (`I2S_BUFFERS`, `BLOCK_FRAMES`), about 6 ms queued. That is the guitar's delay through the pedal, and a hit's. It used to be 6 × 512 frames, about 70 ms.
+- **`copier.setDelayOnNoData(0)` matters.** `StreamCopy` otherwise naps 5 ms whenever its file has nothing to give. On the bench that halved the guitar's sample rate, and it sounded badly distorted.
+- **Anything that blocks `loop()` for longer than the input queue (4 blocks, 5.8 ms) drops guitar audio.** A LittleFS write when a loop is saved can. A full UART would too, which is why `Serial` gets a 2 KB TX buffer.
 
 ### Sample banks
 
@@ -158,7 +166,7 @@ Adding sounds needs no recompile — drop WAVs under `data/` and re-run `uploadf
 
 ### Two-core split
 
-A full 128x32 I2C frame takes ~12 ms. Doing that inline would starve `copier.copy()` and glitch the audio, so **the UI runs on core 0** (`ui.cpp`) and `loop()` stays on core 1 with the audio.
+A full 128x32 I2C frame takes ~12 ms. Doing that inline would stall the audio loop, which has 1.45 ms per block, so **the UI runs on core 0** (`ui.cpp`) and `loop()` stays on core 1 with the audio.
 
 The handoff is a `UiSnapshot` copied under a `portMUX` spinlock. `pad_hits` is a bitmask that **accumulates** across `publish()` calls and is only cleared when the UI core has actually drawn it, so a hit landing between frames isn't lost.
 
@@ -167,7 +175,7 @@ Two rules this split imposes:
 - **Codec volume writes run on core 0.** The codec is on `Wire` (internal 32/33) and the OLED on `Wire1` (22/5), so they don't share a bus, but blocking I²C calls stay off the audio core. `main.cpp` hands `ui::begin()` a `VolumeSink` and the UI core calls it, gated by a 1% deadband so pot noise doesn't hammer the register. The driver turns 0..1 into an output step from 0 to 33: −45 dB to +4.5 dB in 1.5 dB steps (`codecVolumeDb()` in `volume.h`). Each live pad hit logs the pot's raw reading and that dB, since without velocity the pot alone sets how loud a hit is.
 - **The UI core touches only `Wire`/`Wire1`, GPIO and ADC.** It never reaches back into `Looper`.
 
-The guitar bus is bit-banged. **With an ADS1115 a task on core 0 reads it** (`pads_guitar.cpp`, priority 2, above the UI task's 1), because each pad is read only every ~9 ms. Polled from `loop()`, which runs every ~12 ms during playback, that would be every ~35 ms, missing short taps and their peaks. The task sleeps a tick between polls and hands hits to `loop()` through a FreeRTOS queue. With a PCF8575, `loop()` polls it directly on core 1, at most every 2 ms (~0.3 ms a read).
+The guitar bus is bit-banged. **With an ADS1115 a task on core 0 reads it** (`pads_guitar.cpp`, priority 2, above the UI task's 1), because a sweep of the three pads takes ~9 ms of slow bus transfers, which would eat into the audio loop's 1.45 ms blocks. The task sleeps a tick between polls and hands hits to `loop()` through a FreeRTOS queue. With a PCF8575, `loop()` polls it directly on core 1, at most every 2 ms (~0.3 ms a read).
 
 ### Input handling
 
@@ -207,7 +215,7 @@ Drum re-triggers from `tick()` use `triggerPad(pad, log_to_loop=false, now)` so 
 
 **Buffers.** The event log is a fixed `DrumEvent[1024]` in SRAM (~8 KB), appended and NOT sorted, so `tick()` does a full linear scan per window — N is small. There is no audio buffer: an unused 2.6 MB PSRAM allocation was removed. Add one back when audio looping is built.
 
-**To add audio looping:** the codec already runs `RXTX_MODE` with LINE IN on the ADC (see **Guitar monitor and input meter**). Feed that PCM into a `Looper::writeInput`, and mix loop audio + live input + drum WAVs through `OutputMixer<int16_t>` (audio-tools `CoreAudio/AudioOutput.h`). Reference: `streams-audiokit-ram-audiokit.ino` in the library's examples. It will need a sample-count clock so audio and events stay phase-locked.
+**To add audio looping:** the guitar's PCM already passes through `pumpAudio()` a block at a time (see **Guitar input and input meter**). Record those blocks into a `Looper::writeInput`, and mix the loop's audio in `mixBlock()` next to the drums. The block count is a ready sample clock for keeping audio and events phase-locked.
 
 ### Persistence
 
@@ -243,23 +251,21 @@ The pedal stays fully playable if the panel doesn't ACK — `display::begin()` r
 
 The SSD1306 is constructed with 400 kHz both during and after transfers. Its default restores 100 kHz after every frame, re-clocking `Wire1` twice per frame.
 
-## Guitar monitor and input meter
+## Guitar input and input meter
 
-The guitar on LINE IN is always audible. The codec mixes it with the drums in its **analog** path: LINE IN → PGA → output mixer → headphone amp. It never passes through the ESP32, so it adds no latency and the ~70 ms I2S queue doesn't apply to it. The output volume registers (0x2E–0x31) sit after the mixer, so the pot sets drums and guitar together.
+The guitar on LINE IN is always audible, mixed with the drums by the ESP32: the codec's ADC → `pumpAudio()` → `mixBlock()` → the DAC. It arrives about 6 ms late, the length of the I2S queue. The output volume registers (0x2E–0x31) come after the DAC, so the pot sets drums and guitar together.
 
-- **No driver API exists for this.** `startGuitarMonitor()` in `main.cpp` writes the registers from `monitorWrites()` (`codec_monitor.cpp`) with `es8388_write_reg()`, after `out.begin()`, and reads each one back.
-- **Why LINE IN used to be silent:** the driver's setup routes only the DAC into the mixers (0x27/0x2A = 0x90). Its own line-in branch writes 0x50, which would drop the DAC, and it's unreachable anyway.
-- **Register meanings:**
-  - 0x26 = 0x1B: both mixers take the PGA. The ES8388 datasheet (rev 5.0, §6.3.16) gives 011 as "ADC input (after mic amplifier)". Linux's es8328 driver encodes this register differently, so don't copy values from it.
-  - 0x27/0x2A = 0xD0: DAC and input both into the mixer, input at 0 dB.
+- **The codec's own analog route doesn't work on this board.** The ES8388 can mix LINE IN straight into its output (0x26 picks LIN1, LIN2 or the PGA; bit 6 of 0x27/0x2A adds it in), and that was the first design. Every register read back, but at best a faint trace came out: direct from LIN2 at +6 dB, and through the PGA at +24 dB with the ADC clipping, with two guitars. On the bench, 2026-12-08. So the mixers keep the driver's DAC-only setup (0x90). The cause is unknown.
+- **No driver API sets the input up.** `startGuitarInput()` in `main.cpp` writes `inputWrites()` (`codec_input.cpp`) with `es8388_write_reg()` after `out.begin()`, and reads each one back:
   - 0x0A picks the PGA's input: 0x50 for LIN2, 0x00 for LIN1.
   - 0x09 is the PGA gain, 3 dB per step.
   - 0x03 = 0x09 keeps the mic bias off. The RXTX start-up turns it on.
-- **Which input pair:** the schematic shows only the module's LINEINL/LINEINR pins, and library comments conflict about LIN1 vs LIN2. `MONITOR_INPUT` in `main.cpp` is LIN2; flip it if the meter stays flat while the guitar plays.
-- **Gain:** `MONITOR_PGA_DB` sets it, +18 dB. The line input is 20 kΩ, so a passive guitar arrives weak: at +6 dB it peaked around −30 dBFS on the bench, some 30 dB under a drum hit and inaudible next to it. The meter's clip lamp (and an `in: CLIP` log line) say when to lower it. The mixer's own input gain (0x27/0x2A bits 5:3) can add up to +6 dB more, but the meter can't see it.
-- **A mono TS plug** grounds the right input, so the guitar is on the left channel only. That's the channel the ¼″ output takes.
+- **Which input pair:** LIN2 (`GUITAR_INPUT`). The ADC sees the guitar there.
+- **Which slot:** in the ADC's 16-bit frames the right sample comes first, so the left ADC, where a mono TS plug lands, is slot 1 (`GUITAR_SLOT` in `guitar_mix.h`). Found by moving only the right ADC to RIN1: the guitar stayed in slot 1. Only that slot is played, on both output channels. The right input is a grounded ring and noise.
+- **Gain and mix:** `GUITAR_PGA_DB` (+6 dB) sets the ADC's level; the meter's clip lamp and an `in: CLIP` log line say when to lower it. `GUITAR_LEVEL` and `DRUM_LEVEL` (both 0.5, −6 dB) set the balance, leaving headroom for a hit and a strum together. `mixBlock()` saturates rather than wrapping.
+- **A passive guitar is loaded hard.** LINE IN is 20 kΩ and pickups want about 1 MΩ, which costs level and treble. A buffered pedal in front fixes both.
 
-The codec runs **full duplex** (`RXTX_MODE`, DIN on GPIO 35), only so the ADC can feed the meter. The UI task on core 0 drains the RX side every frame with a zero-timeout `i2s_read()` on port 0. The IDF driver locks RX and TX separately, so this never stalls the audio core's writes. `LevelMeter` turns each frame's peak into a 48 dB bar with an instant rise, a 24 dB/s fall and a 1 s clip hold. The display draws it in the rightmost 3 px column, and everything else stays left of x = 123. `LOG_INPUT_LEVEL` prints the level on serial in 6 dB steps.
+**The meter.** `mixBlock()` returns each block's guitar peak, and `loop()` puts it in the `UiSnapshot` as `input_peak`. `publish()` keeps the largest until the UI core takes it, like `pad_hits`. `LevelMeter` turns it into a 48 dB bar with an instant rise, a 24 dB/s fall and a 1 s clip hold. The display draws it in the rightmost 3 px column, and everything else stays left of x = 123. `LOG_INPUT_LEVEL` prints the level on serial in 6 dB steps.
 
 ## FSR pads and velocity
 
@@ -284,6 +290,7 @@ Because the guitar has its own bus, the OLED's frames don't delay pad reads.
 
 - **Don't enable WiFi or Bluetooth.** Deliberate project constraint, not an oversight. The volume pot sits on an ADC2 channel, and ADC2 is unusable while the WiFi driver is running — turning the radio on silently kills the knob. The chip has the hardware (`Features: WiFi, BT` from `esptool flash_id`); we simply never initialise it.
 - Don't try `AudioKitEs8388V2` — wrong pinout for this board, NACKs I2C.
+- Don't route LINE IN through the codec's own output mixers (0x26/0x27/0x2A). Tried with every source and gain: the registers read back, and the guitar stayed inaudible. It goes through the ESP32 instead.
 - Don't put the guitar cable on the OLED's `Wire1`. The cable needs ≤100 kHz, which would stretch every OLED frame to ~47 ms and delay pad reads.
 - Don't claim any pin (`pads::begin()`, a `Button`, `ui::begin()`) before `out.begin()`. It resets 5/12/18/19/21/22/23 to its own defaults.
 - Don't drive an LED on GPIO 21 — it's the speaker-amp enable. Static input levels only, or the amps tick at the blink rate.

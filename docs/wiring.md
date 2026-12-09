@@ -648,21 +648,22 @@ port is the one to use while flashing and watching the serial monitor.
 ### Guitar in: LINE IN
 
 The guitar plugs into the board's **LINE IN**, connector **`J1`**, and is
-always heard: the codec mixes it with the drums before the output, so one cable
-leaves the pedal for the amp. It never passes through the ESP32, so it adds no
-delay. The pot sets the guitar and the drums together, so the guitar is
-inaudible with the pot near the bottom.
+always heard: the ESP32 reads it through the codec and mixes it with the drums,
+so one cable leaves the pedal for the amp. It comes out about 6 ms behind,
+which you shouldn't notice. The pot sets the guitar and the drums together, so
+the guitar is inaudible with the pot near the bottom.
 
 `J1` is a 3.5 mm jack, so a guitar lead needs a 1/4" to 3.5 mm adapter. It is
 **already AC-coupled** (C12/C13 sit between the jack and the module's
 `LINEINL`/`LINEINR`, pins 21/22), so a panel 1/4" input jack can later go
 straight to `INL` and `AGND` with no coupling cap of your own.
 
-✅ **Confirm:** the boot log says `pedal: guitar monitor on, LINE IN via LIN2,
-input gain +18 dB`, and the OLED's rightmost column rises as you play. If the
-column moves but you hear no guitar, turn the pot up. If the column clips (the
-log says `in: CLIP`), turn the guitar's volume down or lower `MONITOR_PGA_DB` in
-`src/main.cpp`. If the column stays flat, flip `MONITOR_INPUT` to `Line1`.
+✅ **Confirm:** the boot log says `pedal: guitar in on LINE IN (LIN2), input
+gain +6 dB, mixed with the drums`, and the OLED's rightmost column rises as you
+play. If the column moves but you hear no guitar, turn the pot up. If the column
+clips (the log says `in: CLIP`), turn the guitar's volume down or lower
+`GUITAR_PGA_DB` in `src/main.cpp`. If the column stays flat, flip `GUITAR_INPUT`
+to `Line1`.
 
 ⚠ **A guitar is not a line source, though.** Passive pickups want to see ~1 MΩ;
 the ES8388's line input is 20 kΩ, and loading a pickup that
