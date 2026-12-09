@@ -43,7 +43,7 @@ constexpr int PIN_PAD3 = 18;  // KEY5
 // OLED's 400 kHz bus. Pressing KEY4 or KEY5 stalls this bus.
 //
 // An ADS1115 reads how hard each pad is hit; each FSR is the bottom leg of a
-// divider with 10 kΩ to 3V3. Without one, a PCF8575 reads the pads as on/off.
+// divider with 4.7–10 kΩ to 3V3. Without one, a PCF8575 reads the pads as on/off.
 // Whichever answers at boot is used, the ADS1115 first.
 constexpr int     PIN_GUITAR_SDA = 23;
 constexpr int     PIN_GUITAR_SCL = 18;

@@ -34,7 +34,7 @@ Strapping pins to avoid repurposing: **0, 2, 12, 15** (boot-mode / SD).
 | Function | GPIO | Header | Mode |
 |---|---|---|---|
 | OLED SDA / SCK | 22 / 5 | main | `Wire1`/I2C1, 400 kHz, SSD1306 @ 0x3C |
-| Guitar bus SDA / SCL (`env:guitar`) | 23 / 18 | main | Bit-banged I²C, ≤100 kHz, 2.2 kΩ pull-ups. ADS1115 @ 0x48, pads on A0/A1/A2 (or a PCF8575 @ 0x20, P00/P01/P02) |
+| Guitar bus SDA / SCL (`env:guitar`) | 23 / 18 | main | Bit-banged I²C, ≤100 kHz, 2 kΩ pull-ups. ADS1115 @ 0x48, pads on A0/A1/A2 (or a PCF8575 @ 0x20, P00/P01/P02) |
 | Pad 1 / 2 / 3 (`env:buttons`) | 19 / 23 / 18 | main | `INPUT_PULLUP`, parallel KEY3/KEY4/KEY5 |
 | FS1 REC/PLAY (tap), UNDO (hold) | 21 | main | `INPUT_PULLUP` |
 | FS2 STOP (tap), CLEAR (hold) | 14 | JTAG MTMS | `INPUT_PULLUP` |
@@ -42,7 +42,7 @@ Strapping pins to avoid repurposing: **0, 2, 12, 15** (boot-mode / SD).
 | Status LED (single colour) | 12 | JTAG MTDI | `OUTPUT` only — see below |
 | *spare* | 15 | JTAG MTDO | 3rd footswitch (restores MUTE) or 2nd LED colour |
 
-External parts: one 220 Ω resistor for the LED and a 1 kΩ pull-up on FS1 (see **Pin traps**), plus two 2.2 kΩ pull-ups for the guitar bus in the default build (anything up to 5.6 kΩ works at its speed; 1 kΩ is too strong for I²C), and on the guitar one 10 kΩ from each pad's ADS1115 input to 3V3 (4.7–10 kΩ all work).
+External parts: one 220 Ω resistor for the LED and a 1 kΩ pull-up on FS1 (see **Pin traps**), plus two 2 kΩ pull-ups for the guitar bus in the default build (2–5.6 kΩ all work at its speed; 1 kΩ is too strong for I²C), and on the guitar one 5.1 kΩ from each pad's ADS1115 input to 3V3 (4.7–10 kΩ all work). The map draws the values Phin has on hand.
 
 ### Only ten pins exist
 
@@ -263,9 +263,9 @@ The codec runs **full duplex** (`RXTX_MODE`, DIN on GPIO 35), only so the ADC ca
 
 ## FSR pads and velocity
 
-The FSRs are read over a guitar bus of their own, bit-banged on IO23/IO18 (`i2c_bitbang.cpp`). Both hardware I²C controllers are taken: the codec has `Wire` and the OLED `Wire1`. The bus runs at ≤100 kHz with 2.2 kΩ pull-ups for a few metres of cable. `pads::begin()` probes it once, at boot: **an ADS1115 at 0x48 wins**, and a PCF8575 at 0x20 is the fallback. So plug the guitar in before powering up.
+The FSRs are read over a guitar bus of their own, bit-banged on IO23/IO18 (`i2c_bitbang.cpp`). Both hardware I²C controllers are taken: the codec has `Wire` and the OLED `Wire1`. The bus runs at ≤100 kHz with 2 kΩ pull-ups for a few metres of cable. `pads::begin()` probes it once, at boot: **an ADS1115 at 0x48 wins**, and a PCF8575 at 0x20 is the fallback. So plug the guitar in before powering up.
 
-**ADS1115 (velocity).** Each FSR is the bottom leg of a divider: one leg to GND, the other to A0/A1/A2, with 10 kΩ from that input to 3V3. Pressing harder pulls the input lower.
+**ADS1115 (velocity).** Each FSR is the bottom leg of a divider: one leg to GND, the other to A0/A1/A2, with 5.1 kΩ (4.7–10 kΩ) from that input to 3V3. Pressing harder pulls the input lower.
 - `ads1115.cpp` starts single-shot conversions (±4.096 V, 860 SPS, against GND) and reads them back. The ADS1015 takes the same words and reads on the same scale.
 - `velocity_pads.cpp` reads the pads in turn. Each poll collects the conversion started on an earlier one once `ads::READY_US` (2.2 ms) has passed, then starts the next. That covers the 1.16 ms conversion, the data rate running 10% slow, and the bus transfers stamped before it. With 1 ms ticks a pad comes round every ~9 ms.
 - `strike.cpp` turns one pad's readings into hits. Pressure is 0..1 below the highest reading seen, which is the pad at rest, so there's no calibration step, and a pad held at power-up can't fire. A strike starts at 15% pressure (`ON_PRESSURE`), ends below 8% (hysteresis), and fires once its peak is known: the first reading that stops rising, or 8 ms after the start. A strike already at full pressure (80%) fires at once. Hits closer than 25 ms are taken as bounce. Holding 600 ms gives `Long`, as `InstantLong` does.

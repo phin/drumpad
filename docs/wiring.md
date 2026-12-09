@@ -27,9 +27,9 @@ pressed or not. The pedal side is identical; only the module on the guitar
 differs.
 
 **Guitar build parts:** OLED, B10k pot (10 kΩ linear; 1–10 kΩ all work), LED + 220 Ω, two momentary footswitches,
-a 1 kΩ pull-up for FS1, 3 FSRs, 2 × 2.2 kΩ, a 4-conductor cable, a 1/4" output
+a 1 kΩ pull-up for FS1, 3 FSRs, 2 × 2 kΩ, a 4-conductor cable, a 1/4" output
 jack and a 3.5 mm stereo cable to cut. Then either an ADS1115 module and
-3 × 10 kΩ (4.7–10 kΩ all work), or a PCF8575 module.
+3 × 5.1 kΩ (4.7–10 kΩ all work), or a PCF8575 module.
 
 **Buttons build parts:** OLED, B10k pot (10 kΩ linear; 1–10 kΩ all work), LED + 220 Ω, two momentary
 footswitches, a 1 kΩ pull-up for FS1, three 4-pin tact switches. Headphones are
@@ -106,7 +106,7 @@ flowchart LR
         FSR["3 FSRs<br/>P00 kick · P01 snare · P02 hat"]
         PCF --- FSR
     end
-    MCU -- "IO23 SDA · IO18 SCL<br/>software I²C ≤100 kHz<br/>2.2k pull-ups · 4-wire cable" --> PCF
+    MCU -- "IO23 SDA · IO18 SCL<br/>software I²C ≤100 kHz<br/>2k pull-ups · 4-wire cable" --> PCF
 
     subgraph PAD["Buttons build · 4-pin tact · no resistors"]
         direction LR
@@ -319,8 +319,8 @@ are — they now carry the guitar bus.
 |---|---|---|
 | SDA jumper | `a18` | ESP32 **IO23** — main |
 | SCL jumper | `a23` | ESP32 **IO18** — main |
-| 2.2 kΩ pull-up, bands red-red-red | `b18` | **top red** rail |
-| 2.2 kΩ pull-up, bands red-red-red | `b23` | **top red** rail |
+| 2 kΩ pull-up, bands red-black-red (5-band: red-black-black-brown) | `b18` | **top red** rail |
+| 2 kΩ pull-up | `b23` | **top red** rail |
 | Cable SDA | `e18` | module **SDA** |
 | Cable SCL | `e23` | module **SCL** |
 | Cable 3V3 | **bottom red** rail | module **VDD** (ADS1115) or **VCC** (PCF8575) |
@@ -329,7 +329,7 @@ are — they now carry the guitar bus.
 The cable's 3V3 comes from the bottom red rail, which the power bridge in
 [the board connections](#the-board-connections-done-once) already feeds.
 
-**Pull-up values.** 2.2 kΩ is the design value; 4.7 kΩ or 5.6 kΩ also work.
+**Pull-up values.** Anything from 2 kΩ to 5.6 kΩ works; 2.2 kΩ and 4.7 kΩ included.
 Avoid 1 kΩ here: it's too strong for I²C, putting each chip right at the 3 mA
 it's rated to sink when it pulls a line low.
 
@@ -338,9 +338,9 @@ it's rated to sink when it pulls a line low.
 | Part | One end | Other end |
 |---|---|---|
 | Short link | **ADDR** | **GND** → address 0x48 |
-| 10 kΩ, bands brown-black-orange | **A0** | **VDD** |
-| 10 kΩ | **A1** | **VDD** |
-| 10 kΩ | **A2** | **VDD** |
+| 5.1 kΩ, bands green-brown-red (5-band: green-brown-black-brown) | **A0** | **VDD** |
+| 5.1 kΩ | **A1** | **VDD** |
+| 5.1 kΩ | **A2** | **VDD** |
 | FSR 1 — kick | either lead | **A0** |
 | FSR 2 — snare | either lead | **A1** |
 | FSR 3 — hat | either lead | **A2** |
@@ -355,7 +355,7 @@ it's rated to sink when it pulls a line low.
   melts it. Plug the tail into a connector and solder to that.
 
 **Before powering up, ADS1115:** meter on resistance, guitar unplugged. A0 to
-VDD reads about 10 kΩ, the resistor. A0 to GND reads very high at rest and
+VDD reads about 5.1 kΩ, the resistor. A0 to GND reads very high at rest and
 drops to a few kΩ while you press the kick pad. A1 is the snare, A2 the hat.
 A pad that already reads low at rest is pinched by its mounting: it still
 works, with less range.
@@ -580,7 +580,7 @@ leave the guitar; only I²C travels.
 ### The link cable
 
 Four conductors — SDA, SCL, 3V3, GND — up to about 3 m. The bus runs at up to
-~100 kHz with the 2.2 kΩ pull-ups at the pedal end, which is what a run that
+~100 kHz with the 2 kΩ pull-ups at the pedal end, which is what a run that
 long wants.
 
 To make it detachable, a **3.5 mm TRRS** jack and plug fit exactly and stay

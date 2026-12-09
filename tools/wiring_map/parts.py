@@ -8,9 +8,9 @@ import math
 from geometry import Y, gap, hole, xr
 from svg import LEAD, METAL, circle, leg_end, path, rect, text
 
-BANDS = {"220": ["#c4302a", "#c4302a", "#7a4a22"], "2k2": ["#c4302a", "#c4302a", "#c4302a"],
-         "1k": ["#7a4a22", "#1d1f22", "#c4302a"], "10k": ["#7a4a22", "#1d1f22", "#e2780f"]}
-VALUES = {"220": "220 Ω", "2k2": "2.2 kΩ", "1k": "1 kΩ", "10k": "10 kΩ"}
+BANDS = {"220": ["#c4302a", "#c4302a", "#7a4a22"], "2k": ["#c4302a", "#1d1f22", "#c4302a"],
+         "1k": ["#7a4a22", "#1d1f22", "#c4302a"], "5k1": ["#2f8a45", "#7a4a22", "#c4302a"]}
+VALUES = {"220": "220 Ω", "2k": "2 kΩ", "1k": "1 kΩ", "5k1": "5.1 kΩ"}
 GOLD_BAND = "#c8a640"
 
 
@@ -91,7 +91,7 @@ def resistor_along_b(row_a, row_b, value):
     return "".join(s), legs
 
 
-def pullup(row, value="2k2"):
+def pullup(row, value="2k"):
     """Resistor from b`row` up to the top red rail in the gap left of the row."""
     hx, hy = hole("b", row)
     rx = gap(row - 1)
