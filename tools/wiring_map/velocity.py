@@ -1,7 +1,7 @@
 """Version 3: FSR pads on the guitar, read by an ADS1115 so each hit has a velocity, plus the ¼″ output jack.
 
 The cable and the breadboard are the guitar unit's. Only the module differs: each
-pad is the bottom leg of a divider, a 10 kΩ resistor from its A pin up to VDD and
+pad is the bottom leg of a divider, a 5.1 kΩ resistor from its A pin up to VDD and
 the FSR from that pin down to ground.
 """
 
@@ -15,7 +15,7 @@ from svg import COLORS as C, Version
 FSR_TOP = ADS_BOTTOM + 42         # the FSRs hang below the module
 FSRS = [(1, 640, "kick"), (2, 710, "snare"), (3, 780, "hat")]
 BUS_Y = FSR_TOP + 80               # FSR ground leads join here, under the pads
-RES_X0, RES_X1 = 772, 832          # the 10 kΩ resistors, right of the module; 3V3 runs down RES_X1
+RES_X0, RES_X1 = 772, 832          # the 5.1 kΩ resistors, right of the module; 3V3 runs down RES_X1
 # Each FSR's signal lead climbs to its A pin round the module's left edge, the first pad outermost,
 # so the three never cross: (riser x, horizontal y) for A0, A1, A2.
 SIG_ROUTE = [(564, ADS_BOTTOM + 24), (573, ADS_BOTTOM + 15), (582, ADS_BOTTOM + 6)]
@@ -41,14 +41,14 @@ def add_module(v):
     a_ys = [ads_pin(f"A{n}")[1] for n in range(3)]
     v.wire("r-vdd", "g", C["red"],
            f"M{FACE_X},{vdd_y} H{RES_X1 - 10} Q{RES_X1},{vdd_y} {RES_X1},{vdd_y + 10} V{a_ys[-1]}",
-           "VDD → the far ends of the three 10 kΩ resistors: 3V3 for the dividers.",
+           "VDD → the far ends of the three 5.1 kΩ resistors: 3V3 for the dividers.",
            extra="".join(dot(RES_X1, y, C["red"]) for y in a_ys[:-1]))
     for n, y in enumerate(a_ys, 1):
-        body = parts.resistor_inline(RES_X0, RES_X1, y, "10k")
+        body = parts.resistor_inline(RES_X0, RES_X1, y, "5k1")
         if n == 3:
-            body += f'<text x="{(RES_X0 + RES_X1) // 2}" y="{y + 22}" class="t-val-mat" text-anchor="middle">10 kΩ each</text>'
-        v.part(f"r{n}", "g", f"10 kΩ resistor from A{n - 1} up to VDD. The top half of pad {n}'s divider.", body)
-        v.wire(f"a{n}-r", "g", C["g"], f"M{FACE_X},{y} H{RES_X0}", f"A{n - 1} → its 10 kΩ resistor.")
+            body += f'<text x="{(RES_X0 + RES_X1) // 2}" y="{y + 22}" class="t-val-mat" text-anchor="middle">5.1 kΩ each</text>'
+        v.part(f"r{n}", "g", f"5.1 kΩ resistor from A{n - 1} up to VDD. Anything from 4.7 to 10 kΩ works. The top half of pad {n}'s divider.", body)
+        v.wire(f"a{n}-r", "g", C["g"], f"M{FACE_X},{y} H{RES_X0}", f"A{n - 1} → its 5.1 kΩ resistor.")
 
 
 def add_fsrs(v):
@@ -75,7 +75,7 @@ def add_guitar_unit(v):
     v.section("g", "Guitar unit",
               "FSRs have no polarity. Solder to a connector the FSR's tail plugs into, never the tail: heat melts it.", [
                   ("Address link", "<b>ADDR</b>", "<b>GND</b> · address 0x48", ["addr-gnd", "ads"]),
-                  *[(f"10 kΩ, pad {n} ({name})", f"<b>A{n - 1}</b>", "<b>VDD</b>, by the red wire", [f"r{n}", f"a{n}-r", "r-vdd", "ads"])
+                  *[(f"5.1 kΩ, pad {n} ({name})", f"<b>A{n - 1}</b>", "<b>VDD</b>, by the red wire", [f"r{n}", f"a{n}-r", "r-vdd", "ads"])
                     for n, _, name in FSRS],
                   *[(f"FSR {n} {name}", "one lead", f"<b>A{n - 1}</b> on the ADS1115", [f"fsr{n}", f"fsr{n}-sig", "ads"])
                     for n, _, name in FSRS],
@@ -86,7 +86,7 @@ def add_guitar_unit(v):
 def build():
     v = Version("velocity", "Guitar unit · ADS1115", "FSR pads on the guitar, with velocity",
                 "Three FSR pads on the guitar, read by an ADS1115 so the harder you hit, the louder the drum. "
-                "Same 4-wire cable and breadboard as the PCF8575 unit, plus a 10 kΩ resistor per pad. "
+                "Same 4-wire cable and breadboard as the PCF8575 unit, plus a 5.1 kΩ resistor per pad. "
                 "Also the ¼″ output jack.",
                 980, BUS_Y + 22, guitar_link.STAGES, x0=-80)
     common.add_power(v)
@@ -110,7 +110,7 @@ def build():
            "reach 255, the thresholds are <code>ON_PRESSURE</code> and <code>FULL_PRESSURE</code> in "
            "<code>src/strike.h</code>.</p>")
     v.note("Pads, before power",
-           "<p>Meter on resistance, guitar unplugged. A0 to VDD on the module reads about 10 kΩ: that's the resistor. "
+           "<p>Meter on resistance, guitar unplugged. A0 to VDD on the module reads about 5.1 kΩ: that's the resistor. "
            "A0 to GND reads very high at rest and drops to a few kΩ while you press the kick pad. A1 is the snare, "
            "A2 the hat. A pad that already reads low at rest is pinched by its mounting: it still works, with less "
            "range.</p>")
