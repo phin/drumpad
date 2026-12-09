@@ -77,8 +77,8 @@ The pedal still works if the OLED is missing.
 | 1 kΩ resistor | FS1 pull-up. The board pulls FS1's pin low through the speaker-amp enable, which beats the ESP32's own pull-up |
 | ADS1115 ADC module | On the guitar, address 0x48 with ADDR to GND. Reads how hard each pad is hit. An ADS1015 works too |
 | 3 FSRs | One per pad. Don't solder to their tails: heat melts them |
-| 3 × 10 kΩ resistors | On the guitar, one from each pad's ADS1115 input to 3V3. Anything from 4.7 to 10 kΩ works |
-| 2 × 2.2–5.6 kΩ resistors | Pull-ups for the guitar cable's two data lines. 2.2 kΩ is the design value; not 1 kΩ, which is too strong for I²C |
+| 3 × 5.1 kΩ resistors | On the guitar, one from each pad's ADS1115 input to 3V3. Anything from 4.7 to 10 kΩ works |
+| 2 × 2 kΩ resistors | Pull-ups for the guitar cable's two data lines. Anything from 2 to 5.6 kΩ works; not 1 kΩ, which is too strong for I²C |
 | 4-conductor cable | Guitar to pedal: SDA, SCL, 3V3, GND. A TRRS cable works |
 | ¼″ mono jack + a 3.5 mm stereo cable to cut | The output to the amp |
 | Breadboard, jumpers, micro-USB data cable, 5 V USB supply | |
@@ -120,7 +120,7 @@ Step-by-step instructions, with continuity tests and what each stage should prin
 
 ![Wiring of the FSR guitar unit with an ADS1115](docs/images/wiring-velocity.png)
 
-The breadboard keeps the OLED, pot, LED and footswitch junctions, with a 1 kΩ pull-up from FS1's row to the bottom red rail. The guitar's cable lands on rows 18 (SDA) and 23 (SCL), with a 2.2 kΩ pull-up on each, plus the rails. On the guitar, each FSR runs from A0, A1 or A2 to ground, with a 10 kΩ resistor from the same pin up to VDD, and a short link ties ADDR to GND. The output is a 3.5 mm plug in the board's PHONES jack, cut and soldered to a ¼″ jack: tip to T, shield to S, and the ring taped off.
+The breadboard keeps the OLED, pot, LED and footswitch junctions, with a 1 kΩ pull-up from FS1's row to the bottom red rail. The guitar's cable lands on rows 18 (SDA) and 23 (SCL), with a 2 kΩ pull-up on each, plus the rails. On the guitar, each FSR runs from A0, A1 or A2 to ground, with a 5.1 kΩ resistor from the same pin up to VDD, and a short link ties ADDR to GND. The output is a 3.5 mm plug in the board's PHONES jack, cut and soldered to a ¼″ jack: tip to T, shield to S, and the ring taped off.
 
 ### FSR guitar unit with a PCF8575
 

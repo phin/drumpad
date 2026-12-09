@@ -47,8 +47,8 @@ def add_guitar_link(v, module, vcc, pins):
     v.wire("b-scl", "s3", C["s3b"], lane(main_pin("18"), 288, xr(23), into(xr(23), hole("a", 23)), exit_right(main_pin("18"))),
            "a23 → IO18 on the main header. Guitar bus clock (SCL). This was pad 3's jumper.",
            ends=[hole("a", 23)], pin=main_pin("18"), signal="guitar_scl")
-    v.part("pu-sda", "s3", "2.2 kΩ pull-up from b18 to the top red rail. Keeps SDA high over the long cable.", *parts.pullup(18))
-    v.part("pu-scl", "s3", "2.2 kΩ pull-up from b23 to the top red rail. Keeps SCL high over the long cable.", *parts.pullup(23))
+    v.part("pu-sda", "s3", "2 kΩ pull-up from b18 to the top red rail. Keeps SDA high over the long cable.", *parts.pullup(18))
+    v.part("pu-scl", "s3", "2 kΩ pull-up from b23 to the top red rail. Keeps SCL high over the long cable.", *parts.pullup(23))
 
     _power(v, pins, vcc)
     scl_y, sda_y = pins["scl"], pins["sda"]
@@ -69,8 +69,8 @@ def add_guitar_link(v, module, vcc, pins):
               "Leave a18 and a23 where they are: they now carry the guitar bus.", [
                   ("SDA jumper (was pad 2's)", "a18", "<b>IO23</b> · main header", ["b-sda"]),
                   ("SCL jumper (was pad 3's)", "a23", "<b>IO18</b> · main header", ["b-scl"]),
-                  ("SDA pull-up, 2.2 kΩ", "b18", "<b>top red rail</b>", ["pu-sda"]),
-                  ("SCL pull-up, 2.2 kΩ", "b23", "<b>top red rail</b>", ["pu-scl"]),
+                  ("SDA pull-up, 2 kΩ", "b18", "<b>top red rail</b>", ["pu-sda"]),
+                  ("SCL pull-up, 2 kΩ", "b23", "<b>top red rail</b>", ["pu-scl"]),
                   ("Cable SDA", "e18", "<b>SDA</b> on the module", ["c-sda", module]),
                   ("Cable SCL", "e23", "<b>SCL</b> on the module", ["c-scl", module]),
                   ("Cable 3V3", "bottom red rail", f"<b>{vcc}</b> on the module", ["c-vcc", module]),
