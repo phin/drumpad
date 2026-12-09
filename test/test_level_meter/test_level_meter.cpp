@@ -1,24 +1,10 @@
-// Input meter: block peaks, the dB scale, the fall, and the clip flag.
+// Input meter: the dB scale, the fall, and the clip flag.
 #include <unity.h>
 
 #include "level_meter.h"
 
 void setUp() {}
 void tearDown() {}
-
-void test_peak_of_an_empty_block_is_zero() {
-  TEST_ASSERT_EQUAL_UINT16(0, peakAbs(nullptr, 0));
-}
-
-void test_peak_takes_the_largest_magnitude_of_either_sign() {
-  const int16_t s[] = {12, -300, 299, 0, -5};
-  TEST_ASSERT_EQUAL_UINT16(300, peakAbs(s, 5));
-}
-
-void test_peak_of_minus_full_scale_fits() {
-  const int16_t s[] = {100, -32768};
-  TEST_ASSERT_EQUAL_UINT16(32767, peakAbs(s, 2));
-}
 
 void test_silence_reads_empty_and_full_scale_reads_full() {
   LevelMeter m;
@@ -91,9 +77,6 @@ void test_clip_is_held_for_a_second() {
 
 int main() {
   UNITY_BEGIN();
-  RUN_TEST(test_peak_of_an_empty_block_is_zero);
-  RUN_TEST(test_peak_takes_the_largest_magnitude_of_either_sign);
-  RUN_TEST(test_peak_of_minus_full_scale_fits);
   RUN_TEST(test_silence_reads_empty_and_full_scale_reads_full);
   RUN_TEST(test_the_scale_is_in_db);
   RUN_TEST(test_a_peak_below_the_floor_reads_empty);

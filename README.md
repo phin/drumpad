@@ -12,7 +12,7 @@ Drum pads on your guitar, and a looper at your feet. Three force-sensitive pads 
 - **Sample banks:** each pad holds up to 12 sounds. Hold a pad for 600 ms to step to the next one and hear it.
 - **Looper:** records your hits, not audio, and plays them back in time. It overdubs in layers, undoes the newest layer, and keeps the loop through a power cycle.
 - **Feedback:** a 128×32 OLED shows the looper state, loop length, layers, pad hits and loop position. A single status LED shows the state by rhythm.
-- **Guitar monitor:** plug the guitar into the board's LINE IN and it's always heard, mixed with the drums inside the codec, with no added delay.
+- **Guitar monitor:** plug the guitar into the board's LINE IN and it's always heard, mixed with the drums by the ESP32, about 6 ms behind.
 - **Volume:** a B10k pot sets the output level of the drums and the guitar together.
 
 ## Controls
@@ -71,7 +71,7 @@ The pedal still works if the OLED is missing.
 |---|---|
 | AI-Thinker ESP32-Audio-Kit V2.2 | ES8388 codec; ESP32-A1S module with PSRAM |
 | SSD1306 OLED, 128×32, I²C | The common 0.91″ 4-pin module, address 0x3C |
-| B10k potentiometer | Linear taper is right here: the codec's volume steps are already in dB |
+| B10k potentiometer | Linear taper is right here: the codec's volume steps are already in dB. Anything from 1 kΩ to 10 kΩ works; lower reads steadier |
 | LED + 220 Ω resistor | Single colour |
 | 2 momentary footswitches | SPST, or a momentary 3PDT. Latching switches won't work |
 | 1 kΩ resistor | FS1 pull-up. The board pulls FS1's pin low through the speaker-amp enable, which beats the ESP32's own pull-up |
@@ -219,7 +219,8 @@ src/                 firmware
   looper.*           loop state machine + format │ unit-tested
   press.*            debounce, tap/hold          │
   led_pattern.*, sample_names.*, volume.h        │
-  codec_monitor.*, level_meter.*                 ┘
+  codec_input.*, guitar_mix.*, byte_fifo.h       │
+  level_meter.*                                  ┘
   loop_store.*, samples.*, buttons.*, statusled.*, ui.*, display.*
 test/                firmware unit tests (env:native)
 tools/wiring_map/    generator for docs/wiring-map.html, its tests, screenshots.py, print_sheet.py
@@ -228,10 +229,10 @@ docs/                wiring guide, interactive map, print sheets, screenshots, b
 
 ## Known issues
 
-- **Latency during playback:** a hit can be heard up to about 70 ms late while a sample is still playing, because the audio driver queues that much audio ahead. Smaller I²S buffers should fix it, but they need tuning by ear.
+- **Saving a loop can cut the sound for a moment:** the flash write when a recording or overdub pass closes can stall the audio loop long enough to drop a little guitar.
 - **Velocity thresholds are untuned:** how hard a hit must be to register, and to reach full volume, are first guesses. The serial log shows each hit's velocity to tune them by.
 - **Fully down isn't silent:** the knob at zero is the codec's lowest step, about −45 dB.
-- **A passive guitar sounds dull straight into LINE IN:** the line input loads the pickups far more than an amp does. Any buffered pedal in front of it, such as a tuner, fixes that.
+- **A passive guitar sounds dull straight into LINE IN:** the line input (20 kΩ) loads the pickups far more than an amp does. The input gain makes up the level, but not the lost treble. Any buffered pedal in front of it, such as a tuner, fixes that.
 - **FS1 needs a 1 kΩ pull-up:** the board ties GPIO 21 to the speaker-amp enable, which has a pull-down (R51). Without the resistor, FS1 reads pressed, or half-pressed, at rest.
 - **Mute has no control:** it's implemented, but needs a third footswitch on the spare IO15.
 - **Onboard keys share pins:** in the FSR build, the board's KEY4 and KEY5 sit on the guitar bus. Pressing either stalls the pads until released.

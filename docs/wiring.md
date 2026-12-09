@@ -26,12 +26,12 @@ how hard each pad is hit, so soft taps play quieter. The **PCF8575** only reads
 pressed or not. The pedal side is identical; only the module on the guitar
 differs.
 
-**Guitar build parts:** OLED, B10k pot (10 kΩ linear), LED + 220 Ω, two momentary footswitches,
+**Guitar build parts:** OLED, B10k pot (10 kΩ linear; 1–10 kΩ all work), LED + 220 Ω, two momentary footswitches,
 a 1 kΩ pull-up for FS1, 3 FSRs, 2 × 2 kΩ, a 4-conductor cable, a 1/4" output
 jack and a 3.5 mm stereo cable to cut. Then either an ADS1115 module and
 3 × 5.1 kΩ (4.7–10 kΩ all work), or a PCF8575 module.
 
-**Buttons build parts:** OLED, B10k pot (10 kΩ linear), LED + 220 Ω, two momentary
+**Buttons build parts:** OLED, B10k pot (10 kΩ linear; 1–10 kΩ all work), LED + 220 Ω, two momentary
 footswitches, a 1 kΩ pull-up for FS1, three 4-pin tact switches. Headphones are
 enough to hear it; the 1/4" output works with either build.
 
@@ -645,25 +645,28 @@ one.
 USB into the **POWER** micro-USB port. Any 5 V 1 A supply is ample. The **UART**
 port is the one to use while flashing and watching the serial monitor.
 
-### Guitar to the amp: a separate cable, for now
+### Guitar in: LINE IN
 
-The pedal outputs **drums only** — the guitar doesn't pass through it, and the
-1/4" input jack is deliberately left out for now. The guitar goes to the amp on
-its own cable, so the amp sees two sources: two channels, a small mixer, or
-something else.
+The guitar plugs into the board's **LINE IN**, connector **`J1`**, and is
+always heard: the ESP32 reads it through the codec and mixes it with the drums,
+so one cable leaves the pedal for the amp. It comes out about 6 ms behind,
+which you shouldn't notice. The pot sets the guitar and the drums together, so
+the guitar is inaudible with the pot near the bottom.
 
-Later, the guitar could run *into* the board's LINE IN and be mixed internally,
-so one cable leaves the pedal. That is the deferred line-in work. IO35 (I²S
-DIN) is an internal trace, so nothing in the pin map blocks it. It needs the
-codec in `RXTX_MODE`, an `OutputMixer`, and a 1/4" input jack.
+`J1` is a 3.5 mm jack, so a guitar lead needs a 1/4" to 3.5 mm adapter. It is
+**already AC-coupled** (C12/C13 sit between the jack and the module's
+`LINEINL`/`LINEINR`, pins 21/22), so a panel 1/4" input jack can later go
+straight to `INL` and `AGND` with no coupling cap of your own.
 
-The wiring end of that is easy. LINE IN is connector **`J1`**, and it is
-**already AC-coupled** — C12/C13 sit between the jack and the module's
-`LINEINL`/`LINEINR` (pins 21/22), so a 1/4" input jack goes straight to `INL`
-and `AGND` with no coupling cap of your own.
+✅ **Confirm:** the boot log says `pedal: guitar in on LINE IN (LIN2), input
+gain +6 dB, mixed with the drums`, and the OLED's rightmost column rises as you
+play. If the column moves but you hear no guitar, turn the pot up. If the column
+clips (the log says `in: CLIP`), turn the guitar's volume down or lower
+`GUITAR_PGA_DB` in `src/main.cpp`. If the column stays flat, flip `GUITAR_INPUT`
+to `Line1`.
 
 ⚠ **A guitar is not a line source, though.** Passive pickups want to see ~1 MΩ;
-the ES8388's line input is orders of magnitude lower, and loading a pickup that
+the ES8388's line input is 20 kΩ, and loading a pickup that
 hard bleeds off the high end and drops the level — it will sound dull and quiet,
 not broken, which makes it easy to misdiagnose as a code problem. The real fix
 is a **JFET or op-amp buffer** (a one-transistor Klon-style buffer, ~$1 of
