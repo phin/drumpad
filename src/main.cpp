@@ -10,6 +10,7 @@
 #include "buttons.h"
 #include "byte_fifo.h"
 #include "codec_input.h"
+#include "fade_in.h"
 #include "guitar_mix.h"
 #include "loop_store.h"
 #include "looper.h"
@@ -44,6 +45,12 @@ constexpr size_t FRAME_BYTES  = 2 * sizeof(int16_t);  // 16-bit stereo
 // The codec's I2S port (audio-tools' default port_no).
 constexpr i2s_port_t I2S_PORT = I2S_NUM_0;
 
+// Start-up: the output stays silent this long after the first block, while
+// the codec and its input settle, then fades up to full over START_FADE_MS.
+constexpr uint32_t SAMPLE_RATE    = 44100;
+constexpr uint32_t START_HOLD_MS  = 500;
+constexpr uint32_t START_FADE_MS  = 1500;
+
 // How much WAV data one copier pass reads. Mono samples come out of the
 // converter stereo, so a pass adds up to twice this to the drum queue.
 constexpr int COPY_BYTES = 512;
@@ -58,7 +65,8 @@ constexpr bool LOG_INPUT = true;
 // a converter sits in front of it and widens whatever the decoder produces —
 // which also means an odd stereo file dropped in data/ just works, without
 // reconfiguring I2S per hit.
-AudioInfo info(44100, 2, 16);
+AudioInfo info(SAMPLE_RATE, 2, 16);
+FadeIn    start_fade(SAMPLE_RATE * START_HOLD_MS / 1000, SAMPLE_RATE * START_FADE_MS / 1000);
 I2SCodecStream out(AudioKitEs8388V1);
 
 // Decoded drum audio waits here, 16-bit stereo, until loop() mixes it with
@@ -154,6 +162,7 @@ uint16_t pumpAudio() {
   size_t drum_bytes = drum_queue.read((uint8_t*)drums, whole < want ? whole : want);
 
   uint16_t peak = mixBlock(in, frames, GUITAR_LEVEL, drums, drum_bytes / FRAME_BYTES, mixed);
+  start_fade.apply(mixed, frames);
 
   // Never wait for room: a full queue means we're behind, and dropping the
   // block keeps the guitar's delay from growing.

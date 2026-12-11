@@ -130,10 +130,11 @@ The breadboard is drawn as Phin's is: rows 1–30 left to right; top rails from 
 | `src/codec_input.{h,cpp}` | The ES8388 register writes that set up LINE IN for the ADC |
 | `src/guitar_mix.{h,cpp}` | One block of output: the guitar plus the drums, and the guitar's peak |
 | `src/byte_fifo.h` | The queue between the drum chain and the audio loop |
+| `src/fade_in.{h,cpp}` | Start-up: silence, then a fade up to full |
 | `src/level_meter.{h,cpp}` | Block peak → the OLED's input meter, with fall and clip hold |
 | `src/uistate.h` | `UiSnapshot`, the audio-core → UI-core payload |
 
-**Logic is kept hardware-free so it can be tested.** `press`, `looper`, `velocity_pads`, `strike`, `ads1115`, `velocity.h`, `guitar_pads`, `i2c_bitbang`, `led_pattern`, `sample_names`, `codec_input`, `guitar_mix`, `byte_fifo`, `level_meter` and `volume.h` include no Arduino headers; `env:native` compiles them and `test/` covers them. Anything touching Arduino, LittleFS or a GPIO stays in a thin wrapper (`buttons`, `loop_store`, `pads_*`, `statusled`, `samples`). Keep new logic on the pure side.
+**Logic is kept hardware-free so it can be tested.** `press`, `looper`, `velocity_pads`, `strike`, `ads1115`, `velocity.h`, `guitar_pads`, `i2c_bitbang`, `led_pattern`, `sample_names`, `codec_input`, `guitar_mix`, `byte_fifo`, `fade_in`, `level_meter` and `volume.h` include no Arduino headers; `env:native` compiles them and `test/` covers them. Anything touching Arduino, LittleFS or a GPIO stays in a thin wrapper (`buttons`, `loop_store`, `pads_*`, `statusled`, `samples`). Keep new logic on the pure side.
 
 Audio chain:
 
@@ -145,6 +146,8 @@ Drums:   ByteFifo ───────────────┴→ mixBlock()
 ```
 
 `pumpAudio()` in `main.cpp` runs once per `loop()`. It reads one 64-frame block from the ADC, and that wait is what paces `loop()` at the sample rate, every 1.45 ms. It tops the drum queue up with `copier.copy()` only as far as the block needs, mixes with `mixBlock()`, and writes with a zero timeout. A full output queue drops the block instead of letting the guitar's delay grow, and serial logs `audio: N block(s) dropped so far`.
+
+**Start-up is quiet.** `FadeIn` keeps the mix silent for 0.5 s after the first block, while the codec and its input settle, then fades it up over 1.5 s (`START_HOLD_MS`, `START_FADE_MS`), as the square of the time so it sounds even. So whatever plays first, a strum, a hit or input noise, never reaches the speakers at full level at once. It can't stop the click at the moment the board resets (flashing, RST, power): the codec loses its clocks mid-sound. The driver itself mutes the DAC while it sets the codec up (`DACCONTROL3`), and the I2S driver's `auto_clear` makes a stalled loop play silence, not the last blocks again.
 
 Re-triggering calls `play(pad, velocity)`, which closes the current `File`, clears the drum queue, opens the pad's active sample via `samples::open()`, sets the `VolumeStream` to `velocityGain(velocity) × DRUM_LEVEL`, calls `decoder.begin()` to reset the WAV header parser, and reuses the same `StreamCopy`. Single voice — a new hit cuts the old one.
 
