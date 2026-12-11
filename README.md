@@ -229,6 +229,7 @@ docs/                wiring guide, interactive map, print sheets, screenshots, b
 
 ## Known issues
 
+- **The board clicks when it restarts:** flashing, the RST button or pulling the power stops the codec mid-sound. After that the pedal starts silent and fades in over two seconds, but turn your speakers down before flashing.
 - **Saving a loop can cut the sound for a moment:** the flash write when a recording or overdub pass closes can stall the audio loop long enough to drop a little guitar.
 - **Velocity thresholds are untuned:** how hard a hit must be to register, and to reach full volume, are first guesses. The serial log shows each hit's velocity to tune them by.
 - **Fully down isn't silent:** the knob at zero is the codec's lowest step, about −45 dB.
