@@ -8,12 +8,12 @@ Drum pads on your guitar, and a looper at your feet. Three force-sensitive pads 
 
 ## What it does
 
-- **Three pads:** kick, snare and hi-hat. The default build reads FSRs on the guitar through an ADS1115, over a 4-wire cable, so how hard you hit sets how loud the hit is. A guitar unit built with the earlier PCF8575 still works, as on/off pads. A second build reads tact switches on a breadboard, or the board's own KEY3–KEY5.
+- **Three pads:** kick, snare and hi-hat. The default build reads FSRs on the guitar through an ADS1115, over a 4-wire cable, so how hard you hit sets how loud the hit is. A guitar unit built with the earlier PCF8575 still works, as on/off pads. A second build reads tact switches on a breadboard, or the board's own KEY3–KEY5. A third puts a second ESP32 on the guitar: it reads the FSRs with no resistors, and the volume knob too, and sends them down the cable.
 - **Sample banks:** each pad holds up to 12 sounds. Hold a pad for 600 ms to step to the next one and hear it.
 - **Looper:** records your hits, not audio, and plays them back in time. It overdubs in layers, undoes the newest layer, and keeps the loop through a power cycle.
 - **Feedback:** a 128×32 OLED shows the looper state, loop length, layers, pad hits and loop position. A single status LED shows the state by rhythm.
 - **Guitar monitor:** plug the guitar into the board's LINE IN and it's always heard, mixed with the drums by the ESP32, about 6 ms behind.
-- **Volume:** a B10k pot sets the output level of the drums and the guitar together.
+- **Volume:** a B10k pot sets the output level of the drums and the guitar together. In the child-ESP32 build it sits on the guitar.
 
 ## Controls
 
@@ -85,6 +85,8 @@ The pedal still works if the OLED is missing.
 
 The **buttons build** swaps the ADS1115, the FSRs, the I²C pull-ups and the cable for three tact switches on the breadboard. It keeps the FS1 pull-up.
 
+The **child-ESP32 build** swaps the ADS1115 and its three resistors for a classic ESP32 DevKit (WROOM or WROVER) on the guitar, and moves the pot there. The cable carries 3V3, GND and the DevKit's serial line; its fourth conductor is spare.
+
 ### Board setup
 
 Set the DIP switches by the numbers printed on the block: **1, 2, 3 OFF · 4, 5 ON**. Switch 4 routes IO13 to the pot; the others disconnect the SD card, which this pedal doesn't use.
@@ -95,10 +97,11 @@ Set the DIP switches by the numbers printed on the block: **1, 2, 3 OFF · 4, 5 
 |---|---|---|
 | OLED SDA / SCK | 22 / 5 | main |
 | Guitar bus SDA / SCL (FSR build) | 23 / 18 | main |
+| Serial in from the child ESP32 (child build) | 23 | main |
 | Pads 1 / 2 / 3 (buttons build) | 19 / 23 / 18 | main |
 | FS1: record / play, hold to undo | 21 | main |
 | FS2: stop, hold to clear | 14 | JTAG, printed MTMS |
-| Volume pot | 13 | JTAG, printed MTCK |
+| Volume pot (on the guitar in the child build) | 13 | JTAG, printed MTCK |
 | Status LED | 12 | JTAG, printed MTDI |
 | Spare | 15 | JTAG, printed MTDO |
 
@@ -112,7 +115,7 @@ The board breaks out only ten usable pins, which is why there's one LED colour a
 - Show one build stage at a time.
 - Tick off each connection as you check it.
 
-**To print it:** [`docs/wiring-velocity.pdf`](docs/wiring-velocity.pdf) (ADS1115 guitar unit), [`docs/wiring-guitar.pdf`](docs/wiring-guitar.pdf) (PCF8575 guitar unit) and [`docs/wiring-buttons.pdf`](docs/wiring-buttons.pdf). Each is two pages: the drawing, then every connection with a tick box. The pages fit both A4 and US Letter at 100%.
+**To print it:** [`docs/wiring-velocity.pdf`](docs/wiring-velocity.pdf) (ADS1115 guitar unit), [`docs/wiring-child.pdf`](docs/wiring-child.pdf) (child-ESP32 guitar unit), [`docs/wiring-guitar.pdf`](docs/wiring-guitar.pdf) (PCF8575 guitar unit) and [`docs/wiring-buttons.pdf`](docs/wiring-buttons.pdf). Each is two pages: the drawing, then every connection with a tick box. The pages fit both A4 and US Letter at 100%.
 
 Step-by-step instructions, with continuity tests and what each stage should print, are in [`docs/wiring.md`](docs/wiring.md).
 
@@ -121,6 +124,12 @@ Step-by-step instructions, with continuity tests and what each stage should prin
 ![Wiring of the FSR guitar unit with an ADS1115](docs/images/wiring-velocity.png)
 
 The breadboard keeps the OLED, pot, LED and footswitch junctions, with a 1 kΩ pull-up from FS1's row to the bottom red rail. The guitar's cable lands on rows 18 (SDA) and 23 (SCL), with a 2 kΩ pull-up on each, plus the rails. On the guitar, each FSR runs from A0, A1 or A2 to ground, with a 5.1 kΩ resistor from the same pin up to VDD, and a short link ties ADDR to GND. The output is a 3.5 mm plug in the board's PHONES jack, cut and soldered to a ¼″ jack: tip to T, shield to S, and the ring taped off.
+
+### FSR guitar unit with a child ESP32
+
+![Wiring of the FSR guitar unit with a child ESP32](docs/images/wiring-child.png)
+
+The same breadboard and cable, without the pot. On the guitar, a classic ESP32 DevKit takes 3V3 and GND from the cable and sends on GPIO27 to the pedal's IO23. Each FSR runs from GPIO32, 33 or 25 to the DevKit's GND, with no resistor: the pin's built-in pull-up does that job. The pot's wiper goes to GPIO26, its ends to 3V3 and GND. Unplug the guitar cable before plugging the DevKit into a computer.
 
 ### FSR guitar unit with a PCF8575
 
@@ -153,6 +162,8 @@ Then:
 pio run -t uploadfs              # copy data/ to the board's flash
 pio run -t upload                # FSR guitar build (default)
 pio run -e buttons -t upload     # or: the breadboard button build
+pio run -e with_child -t upload  # or: pads from a child ESP32 on the guitar
+pio run -e child -t upload       # ...and this on the DevKit, plugged in on its own
 pio device monitor               # serial log at 115200
 ```
 
@@ -212,6 +223,9 @@ src/                 firmware
   pins.h             the pin map
   pads_guitar.cpp    pads from the ADS1115 or PCF8575 (default build)
   pads_buttons.cpp   pads from tact switches (buttons build)
+  pads_child.cpp     pads and knob from the child ESP32 (with_child build)
+  knob_local.cpp     the volume pot on IO13 (the other builds)
+  child/main.cpp     firmware for the child ESP32 (child build)
   velocity_pads.*    ADS1115 pad reader          ┐
   strike.*, ads1115.*, velocity.h                │
   guitar_pads.*      PCF8575 pad reader          │
@@ -220,6 +234,7 @@ src/                 firmware
   press.*            debounce, tap/hold          │
   led_pattern.*, sample_names.*, volume.h        │
   codec_input.*, guitar_mix.*, byte_fifo.h       │
+  pad_link.*, child_pads.*  child ESP32 link     │
   level_meter.*                                  ┘
   loop_store.*, samples.*, buttons.*, statusled.*, ui.*, display.*
 test/                firmware unit tests (env:native)
@@ -236,6 +251,8 @@ docs/                wiring guide, interactive map, print sheets, screenshots, b
 - **A passive guitar sounds dull straight into LINE IN:** the line input (20 kΩ) loads the pickups far more than an amp does. The input gain makes up the level, but not the lost treble. Any buffered pedal in front of it, such as a tuner, fixes that.
 - **FS1 needs a 1 kΩ pull-up:** the board ties GPIO 21 to the speaker-amp enable, which has a pull-down (R51). Without the resistor, FS1 reads pressed, or half-pressed, at rest.
 - **Mute has no control:** it's implemented, but needs a third footswitch on the spare IO15.
+- **The child-ESP32 build is untested on hardware.** Its boot log prints each pad's resting reading, which should be near 4095.
+- **Child-ESP32 pads have little velocity range:** the built-in pull-ups make them sensitive, so most firm hits come out near full volume. A 2–10 kΩ resistor from each pad's pin to 3V3 gives the full range, with no firmware change.
 - **Onboard keys share pins:** in the FSR build, the board's KEY4 and KEY5 sit on the guitar bus. Pressing either stalls the pads until released.
 
 ## Contributing

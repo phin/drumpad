@@ -1,6 +1,9 @@
 """Each version's pin map against src/pins.h, and the parser that reads it."""
 
+import re
 import unittest
+
+import child
 
 from . import pins_h
 from .checks import built
@@ -11,7 +14,12 @@ FIRMWARE = {
     "buttons": {**SHARED, "pad1": "PIN_PAD1", "pad2": "PIN_PAD2", "pad3": "PIN_PAD3"},
     "guitar": {**SHARED, "guitar_sda": "PIN_GUITAR_SDA", "guitar_scl": "PIN_GUITAR_SCL"},
     "velocity": {**SHARED, "guitar_sda": "PIN_GUITAR_SDA", "guitar_scl": "PIN_GUITAR_SCL"},
+    # the pot moves to the guitar, so IO13 is free; IO18's jumper stays but carries nothing
+    "child": {**{k: v for k, v in SHARED.items() if k != "pot"}, "child_rx": "PIN_CHILD_RX"},
 }
+# The DevKit on the guitar, in the child unit.
+CHILD_BOARD = {"pad1": "PIN_CHILD_PAD1", "pad2": "PIN_CHILD_PAD2", "pad3": "PIN_CHILD_PAD3",
+               "knob": "PIN_CHILD_KNOB", "tx": "PIN_CHILD_TX"}
 
 
 class PinMapsMatchFirmware(unittest.TestCase):
@@ -24,6 +32,15 @@ class PinMapsMatchFirmware(unittest.TestCase):
         for key, names in FIRMWARE.items():
             with self.subTest(version=key):
                 self.assertEqual(built()[key][0].pins, pins_h.lookup(self.pins, names))
+
+    def test_child_board_wires_what_pins_h_says(self):
+        self.assertEqual(child.PINS, pins_h.lookup(self.pins, CHILD_BOARD))
+
+    def test_child_board_draws_its_gpios(self):
+        _, svg = built()["child"]
+        labels = re.findall(r'class="t-mod" text-anchor="start" >(\w+)</text>', svg)
+        self.assertEqual(labels, ["3V3", "GND", *(str(child.PINS[k]) for k in ("tx", "knob", "pad3", "pad2", "pad1")), "GND"])
+        self.assertEqual(len(set(child.PINS.values())), len(child.PINS))
 
     def test_no_gpio_does_two_jobs(self):
         for key, (v, _) in built().items():

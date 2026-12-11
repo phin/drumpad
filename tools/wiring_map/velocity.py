@@ -10,7 +10,7 @@ import guitar_link
 import parts
 from board import breadboard, esp32_board
 from parts import ADS_BOTTOM, ads_pin
-from svg import COLORS as C, Version
+from svg import COLORS as C, Version, dot
 
 FSR_TOP = ADS_BOTTOM + 42         # the FSRs hang below the module
 FSRS = [(1, 640, "kick"), (2, 710, "snare"), (3, 780, "hat")]
@@ -20,10 +20,6 @@ RES_X0, RES_X1 = 772, 832          # the 5.1 kΩ resistors, right of the module;
 # so the three never cross: (riser x, horizontal y) for A0, A1, A2.
 SIG_ROUTE = [(564, ADS_BOTTOM + 24), (573, ADS_BOTTOM + 15), (582, ADS_BOTTOM + 6)]
 FACE_X = 610                       # wires across the module's face leave a pin here, clear of its pad
-
-
-def dot(x, y, color):
-    return f'<circle cx="{x}" cy="{y}" r="3.6" fill="{color}" stroke="#16181b"/>'
 
 
 def add_module(v):

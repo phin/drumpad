@@ -52,6 +52,31 @@ constexpr uint8_t ADS_PAD_CHANNELS[3] = {0, 1, 2};  // A0 kick, A1 snare, A2 hat
 constexpr uint8_t GUITAR_ADDR    = 0x20;  // PCF8575, A0–A2 to GND
 constexpr uint8_t GUITAR_PAD_BITS[3] = {0, 1, 2};  // P00 kick, P01 snare, P02 hat
 
+// Drum pads, with_child build (`pio run -e with_child`). A second ESP32, a
+// classic DevKit on the guitar running env:child, reads the FSRs and sends
+// each hit down the same 4-wire cable as a line of text at CHILD_LINK_BAUD.
+// The pedal only listens, on the conductor the ADS1115's SDA used. It never
+// drives the cable, so a pressed KEY4 can't fight it. IO18 is unused.
+constexpr int  PIN_CHILD_RX    = 23;
+constexpr long CHILD_LINK_BAUD = 115200;
+
+// The child's own pins, on the DevKit, not this board. Each FSR runs from its
+// pad pin to GND, with no resistor: the pin's internal pull-up (~45 kΩ) is
+// the top of the divider. That takes RTC pull-ups on ADC pins, so 32 and 33
+// (ADC1) and 25 (ADC2, fine with the radio off). 34–39 have no pull-ups.
+constexpr int PIN_CHILD_PAD1 = 32;  // kick
+constexpr int PIN_CHILD_PAD2 = 33;  // snare
+constexpr int PIN_CHILD_PAD3 = 25;  // hat
+// The volume pot's wiper, ends to the DevKit's 3V3 and GND. In this build the
+// knob is on the guitar and the pedal's IO13 is unused. The pull-up is on here
+// too, so with no pot fitted the knob reads full. ADC2, fine with the radio off.
+constexpr int PIN_CHILD_KNOB = 26;
+// GPIO 27 rather than the DevKit's TX2 label: 17 belongs to PSRAM on WROVER-based
+// DevKits. 32, 33, 25, 26 and 27 sit in that order down one edge of both the
+// 30- and 38-pin boards.
+constexpr int PIN_CHILD_TX   = 27;  // to the pedal's IO23
+constexpr int PIN_CHILD_LED  = 2;   // the DevKit's onboard LED, if it has one: blinks on each hit
+
 // Footswitches, internal pull-ups, press reads LOW.
 // FS1's pin is also the amp enable (ShutDown → R46 → amp CTRL), which R51
 // pulls to ground harder than the internal pull-up can lift it. FS1 needs a

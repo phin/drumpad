@@ -4,20 +4,22 @@ Board: **AI-Thinker ESP32-Audio-Kit V2.2** (ESP32-A1S module, ES8388 codec).
 Taken from the board's own pinout card — see [What's reachable](#whats-reachable).
 
 **Interactive map: [`wiring-map.html`](wiring-map.html).** Open it in a browser.
-It has a tab per version: the ADS1115 guitar unit first, then the PCF8575 guitar
-unit, then the buttons breadboard. Tap any wire to see both of its ends; each
+It has a tab per version: the ADS1115 guitar unit first, then the child ESP32
+guitar unit, then the PCF8575 guitar unit, then the buttons breadboard. Tap any wire to see both of its ends; each
 version has a checklist to tick off as you go.
 
 ---
 
-## Two builds
+## Three builds
 
 Same board, same breadboard, same firmware apart from the pads — so only
-Stage 3 differs.
+Stage 3 differs, plus Stage 2 in the child build, where the pot moves to the
+guitar.
 
 | Build | Flash with | Pads |
 |---|---|---|
 | **`guitar`** — default | `pio run -t upload` | three FSRs on the guitar, read by an ADS1115 (velocity) or a PCF8575 (on/off) over a 4-wire cable |
+| **`with_child`** | `pio run -e with_child -t upload`, and `pio run -e child -t upload` for the DevKit | three FSRs and the pot on the guitar, read by a second ESP32 that sends each hit down the same cable as serial |
 | **`buttons`** | `pio run -e buttons -t upload` | three tact switches on the breadboard, paralleling onboard KEY3/KEY4/KEY5 |
 
 The guitar build has two guitar units, and one firmware drives either: at boot
@@ -30,6 +32,12 @@ differs.
 a 1 kΩ pull-up for FS1, 3 FSRs, 2 × 2 kΩ, a 4-conductor cable, a 1/4" output
 jack and a 3.5 mm stereo cable to cut. Then either an ADS1115 module and
 3 × 5.1 kΩ (4.7–10 kΩ all work), or a PCF8575 module.
+
+**Child build parts:** OLED, LED + 220 Ω, two momentary footswitches, a 1 kΩ
+pull-up for FS1, 2 × 2 kΩ, a 4-conductor cable, a 1/4" output jack and a 3.5 mm
+stereo cable to cut. On the guitar: a classic **ESP32 DevKit** (ESP32-WROOM-32,
+30 or 38 pins) instead of the ADS1115 or PCF8575, 3 FSRs and, optionally, a
+5 kΩ pot (1–10 kΩ all work). No pad resistors.
 
 **Buttons build parts:** OLED, B10k pot (10 kΩ linear; 1–10 kΩ all work), LED + 220 Ω, two momentary
 footswitches, a 1 kΩ pull-up for FS1, three 4-pin tact switches. Headphones are
@@ -260,6 +268,10 @@ panel shows `READY`. Nothing else needs to work for this. If the scan prints
 
 #### Stage 2 · Pot
 
+**Child build:** skip this at the pedal. The pot goes on the guitar, wired to
+the DevKit (see [the child ESP32](#on-the-guitar-child-esp32)), and IO13 is
+unused.
+
 Needs **S4 ON**. A trimmer plugs straight in; a panel pot means three wires into
 the same holes.
 
@@ -284,7 +296,7 @@ make sound in headphones.
 ---
 
 Do **one** Stage 3: pads for the buttons build, or the guitar link for the
-guitar build.
+guitar and child builds.
 
 #### Stage 3 · Pads — buttons build
 
@@ -416,6 +428,81 @@ Either unit rides out up to five failed reads in a row before treating the
 guitar as unplugged and releasing its pads, so a single glitch mid-hold
 doesn't re-strike a pad. The PCF8575 is polled every 2 ms; the ADS1115 reads
 each pad about every 9 ms, on a task of its own.
+
+##### On the guitar, child ESP32
+
+A second ESP32, a classic DevKit, reads the pads and the pot on the guitar and
+sends each hit down the cable as serial. The pedal runs `with_child`, the
+DevKit `child`.
+
+**At the pedal**, the jumpers and pull-ups above stay exactly as they are. Take
+the pot out of `a8`–`a10` and its jumpers from `b8`, `b9` and `b10`: it moves
+to the guitar. Then the cable:
+
+| Part | At the pedal | On the guitar |
+|---|---|---|
+| Cable data | `e18` | DevKit **27** (D27 or IO27) |
+| Cable spare | `e23` | nothing — tape it off |
+| Cable 3V3 | **bottom red** rail | DevKit **3V3** |
+| Cable GND | **bottom blue** rail | DevKit **GND** |
+
+**On the guitar:**
+
+| Part | One end | Other end |
+|---|---|---|
+| FSR 1 — kick | either lead | DevKit **32** |
+| FSR 2 — snare | either lead | DevKit **33** |
+| FSR 3 — hat | either lead | DevKit **25** |
+| All three FSRs | the other leads, joined | DevKit **GND** |
+| 5 kΩ pot, outer leg | — | DevKit **3V3**, with the cable's 3V3 |
+| 5 kΩ pot, middle leg (wiper) | — | DevKit **26** |
+| 5 kΩ pot, other outer leg | — | the FSRs' joined ground |
+
+- **27, 26, 25, 33 and 32 sit in a row** on one edge of both the 30- and the
+  38-pin DevKit. 3V3 and GND are elsewhere, and the rest of the order differs
+  between boards: go by the silkscreen.
+- **No resistors.** Each pad pin's built-in pull-up, about 45 kΩ, is the top of
+  the divider. That makes the pads very sensitive: nearly every firm hit plays
+  at full volume. For real dynamics, fit 2–10 kΩ from each pad pin to 3V3. No
+  firmware change.
+- **The pot is optional.** With none fitted, GPIO26's pull-up reads full
+  volume. Use 5 kΩ (1–10 kΩ all work). It sets the drums and the guitar
+  together, as before.
+- **One supply at a time.** The DevKit runs on the pedal's 3V3, through the
+  cable. Unplug the guitar cable before plugging the DevKit into the laptop,
+  or the two supplies fight over 3V3.
+- **Hands off KEY4**: it sits on IO23, which carries the serial line, and
+  garbles hits while pressed. KEY5, on IO18, is free in this build.
+
+**Before powering up, child ESP32:** meter on resistance, guitar unplugged.
+GPIO32 to GND on the DevKit reads very high at rest and drops to a few kΩ while
+you press the kick pad. 33 is the snare, 25 the hat.
+
+**Flash both boards.** The DevKit first, through its own micro-USB, with only it
+plugged into the laptop: `pio run -e child -t upload`. Then the pedal:
+`pio run -e with_child -t upload`.
+
+✅ **Confirm, child ESP32:** with the DevKit alone on USB, `pio device monitor`
+shows `child: pads on GPIO 32/33/25, knob on GPIO 26, sending on GPIO 27 at
+115200 baud`, then one `child: pad 1 (kick) rests at 4095/4095` line per pad.
+A resting pad should read near 4095: much lower, and the line ends `LOW`, which
+means the pad is pressed, pinched or shorted to GND. Each hit prints a line like
+`child: pad 1 (kick) hit, velocity 187`. Its onboard LED, on GPIO2 if it has one, blinks on each hit.
+Then unplug the USB, plug the guitar cable in, and power the pedal: serial
+prints `guitar: listening for the child ESP32 on IO23 at 115200 baud` during
+boot, then `guitar: child ESP32 connected`. Hit a pad and serial prints a line
+like `pad1 kick   vel 187 ...`, and the matching OLED block fills. Turn the pot
+on the guitar and `pot: raw nnnn/4095` follows it.
+
+| Serial says | Look at |
+|---|---|
+| no `guitar: child ESP32 connected` | the data wire, `e18` to the DevKit's **27**; the DevKit's 3V3 and GND; the DevKit flashed with `child` |
+| `guitar: lost the child ESP32 — check the cable` | the cable came loose, or the DevKit lost power |
+| `guitar: N garbled line(s) from the child so far`, climbing | a loose or noisy data wire; a ground that isn't shared |
+
+Unlike the I²C units, the link reconnects by itself: the pedal doesn't need
+the DevKit at boot, and picks it back up after a dropout. Still plug and
+unplug the cable only with the pedal off.
 
 ---
 
@@ -560,6 +647,9 @@ The guitar build splits across two places, and the split is decided by what
 | **OLED** — I²C at 400 kHz dies over a long cable | **Pads** — the ADS1115 (or PCF8575) reads them on the guitar and sends slow I²C down the cable |
 | **Pot** — high-impedance analog, picks up hum | |
 
+In the child build a second ESP32 on the guitar reads the pads *and* the pot,
+so both travel and only serial crosses the cable.
+
 So the board lives in the **floor unit** with the OLED, the pot, the
 footswitches, the power and the 1/4" output. The guitar carries the FSRs and
 their module, and four conductors join them. The FSRs' analog voltages never
@@ -581,15 +671,16 @@ leave the guitar; only I²C travels.
 
 Four conductors — SDA, SCL, 3V3, GND — up to about 3 m. The bus runs at up to
 ~100 kHz with the 2 kΩ pull-ups at the pedal end, which is what a run that
-long wants.
+long wants. The child build uses the same cable for serial at 115200 baud:
+the SDA conductor carries the data and the SCL one is spare.
 
 To make it detachable, a **3.5 mm TRRS** jack and plug fit exactly and stay
 small enough to mount on a guitar:
 
 | TRRS contact | Carries |
 |---|---|
-| **T**ip | SDA |
-| **R**ing 1 | SCL |
+| **T**ip | SDA (child build: data) |
+| **R**ing 1 | SCL (child build: spare) |
 | **R**ing 2 | 3V3 |
 | **S**leeve | GND |
 
@@ -759,6 +850,8 @@ pio run                        # compile the default guitar build
 pio run -t uploadfs            # samples in data/ → LittleFS. Needed when data/ changes
 pio run -t upload              # firmware, guitar build
 pio run -e buttons -t upload   # firmware, buttons build instead
+pio run -e with_child -t upload  # firmware, child build: the pedal
+pio run -e child -t upload     # the child build's DevKit, alone on USB
 pio device monitor             # serial, 115200
 ```
 
@@ -834,7 +927,8 @@ are good" from "my wiring is good" instead of debugging both at once.
 
 Then work the [five stages](#build-it-in-five-stages) in order, confirming each
 before adding the next. For the guitar build, switch firmware at Stage 3 with
-`pio run -t upload`, and keep your fingers off KEY4 and KEY5 from then on.
+`pio run -t upload` (the child build: `pio run -e with_child -t upload`), and
+keep your fingers off KEY4 and KEY5 from then on.
 
 Traps worth re-reading before power: **continuity across every switch released
 must be OPEN**; **the LED's long leg (+) goes toward the resistor**; **nothing
