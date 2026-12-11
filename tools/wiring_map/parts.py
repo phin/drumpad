@@ -203,6 +203,40 @@ def ads1115(used):
     return "".join(s)
 
 
+# The classic ESP32 DevKit on the guitar, for the child unit: one header down its left edge with only the pins
+# the unit uses. The cable lands on the top three from the left, the pads from below round the left edge, and
+# wires to the pot leave across the board's face. USB is at the top: the GPIO run reads 27 → 32 from that end.
+DEVKIT_X = 604
+DEVKIT_TOP, DEVKIT_RIGHT = 792, 760
+
+
+def devkit(header, bottom):
+    """`header`: (label, y) per pin, top to bottom. Labels sit above their pins, clear of wires either side."""
+    s = [rect(590, DEVKIT_TOP, DEVKIT_RIGHT - 590, bottom - DEVKIT_TOP, rx=6, fill="#22262b", stroke="#0f1215",
+              stroke_width=1.5),
+         rect(684, DEVKIT_TOP, 40, 13, rx=2, **METAL)]                 # micro-USB, at the top end
+    for lbl, y in header:
+        s += [rect(DEVKIT_X - 5, y - 5, 10, 10, rx=2, fill="#d8b45a"), text(DEVKIT_X + 10, y - 6, lbl, "t-mod", "start")]
+    s += [text(704, 852, "ESP32 DevKit", "t-chip"),
+          circle(668, 875, 3.2, fill="#3d7bff", stroke="#1d2126"), text(676, 878, "LED · IO2", "t-mod-s", "start"),
+          rect(664, 922, 80, 70, rx=3, **METAL), text(704, 962, "ESP32", "t-can")]
+    return "".join(s)
+
+
+def pot_on_side(cx, cy, value):
+    """Panel pot seen from the side, legs pointing left. Returns (body, leg ends top to bottom); the wiper is the middle."""
+    ends = [(cx - 39, cy + dy) for dy in (-11, 0, 11)]
+    s = []
+    for ex, ey in ends:
+        s += [path(f"M{cx - 20},{ey} H{ex}", fill="none", stroke=LEAD, stroke_width=2.4, stroke_linecap="round"),
+              rect(cx - 25, ey - 3, 9, 6, rx=1, **METAL), leg_end(ex, ey)]
+    s += [circle(cx, cy, 19, fill="#2c3238", stroke="#596370", stroke_width=3, stroke_dasharray="2 2.2"),
+          circle(cx, cy, 12, fill="#3a424b"),
+          f'<line x1="{cx}" y1="{cy}" x2="{cx}" y2="{cy - 13}" stroke="#e8ecef" stroke-width="2.4" stroke-linecap="round"/>',
+          text(cx, cy - 28, value, "t-val-mat")]
+    return "".join(s), ends
+
+
 def resistor_inline(x0, x1, y, value):
     """Free-standing resistor with straight leads from x0 to x1, for parts off the breadboard."""
     mid = (x0 + x1) / 2

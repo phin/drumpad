@@ -7,6 +7,7 @@
 import pathlib
 
 import buttons
+import child
 import guitar
 import velocity
 from page import render
@@ -16,7 +17,7 @@ OUT = pathlib.Path(__file__).resolve().parents[2] / "docs" / "wiring-map.html"
 
 def versions():
     """Built versions in tab order. The page opens on the first one."""
-    return [velocity.build(), guitar.build(), buttons.build()]
+    return [velocity.build(), child.build(), guitar.build(), buttons.build()]
 
 
 def html():

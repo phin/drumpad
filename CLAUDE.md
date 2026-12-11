@@ -2,7 +2,7 @@
 
 Guitar drum + looper pedal built on an **AI-Thinker ESP32-Audio-Kit V2.2** (ES8388 codec). Three pads trigger WAV samples streamed from LittleFS through the codec's headphone jack, mixed with the guitar from LINE IN; two footswitches drive an event-log looper; an SSD1306 OLED and a single-colour status LED report state; a pot sets output volume.
 
-The pads are three FSRs on the guitar, read by an ADS1115 over a 4-wire cable, so each hit has a velocity — the default build, `env:guitar`. A guitar unit with the earlier PCF8575 still works, as on/off pads: the firmware uses whichever answers at boot. A second build, `env:buttons`, keeps the breadboard tact switches for bench testing. See **FSR pads and velocity**.
+The pads are three FSRs on the guitar, read by an ADS1115 over a 4-wire cable, so each hit has a velocity — the default build, `env:guitar`. A guitar unit with the earlier PCF8575 still works, as on/off pads: the firmware uses whichever answers at boot. A second build, `env:buttons`, keeps the breadboard tact switches for bench testing. A third, `env:with_child`, takes the pads and the volume knob from a second ESP32 on the guitar, running `env:child`, over serial. See **FSR pads and velocity** and **Child ESP32**.
 
 ## Board pinout (verified against `docs/esp32-audio-kit_v2.2_sch.pdf`)
 
@@ -35,10 +35,11 @@ Strapping pins to avoid repurposing: **0, 2, 12, 15** (boot-mode / SD).
 |---|---|---|---|
 | OLED SDA / SCK | 22 / 5 | main | `Wire1`/I2C1, 400 kHz, SSD1306 @ 0x3C |
 | Guitar bus SDA / SCL (`env:guitar`) | 23 / 18 | main | Bit-banged I²C, ≤100 kHz, 2 kΩ pull-ups. ADS1115 @ 0x48, pads on A0/A1/A2 (or a PCF8575 @ 0x20, P00/P01/P02) |
+| Child link RX (`env:with_child`) | 23 | main | UART2 RX only, 115200 baud, from the child's GPIO27. IO18 unused |
 | Pad 1 / 2 / 3 (`env:buttons`) | 19 / 23 / 18 | main | `INPUT_PULLUP`, parallel KEY3/KEY4/KEY5 |
 | FS1 REC/PLAY (tap), UNDO (hold) | 21 | main | `INPUT_PULLUP` |
 | FS2 STOP (tap), CLEAR (hold) | 14 | JTAG MTMS | `INPUT_PULLUP` |
-| Pot (volume) | 13 | JTAG MTCK | `analogRead`, ADC2_CH4, 11 dB atten |
+| Pot (volume) | 13 | JTAG MTCK | `analogRead`, ADC2_CH4, 11 dB atten. Unused in `env:with_child`: the knob is on the guitar |
 | Status LED (single colour) | 12 | JTAG MTDI | `OUTPUT` only — see below |
 | *spare* | 15 | JTAG MTDO | 3rd footswitch (restores MUTE) or 2nd LED colour |
 
@@ -76,6 +77,8 @@ Onboard **LED4** sits on GPIO 22, the OLED's SDA, so it flickers with display tr
 pio run -t uploadfs                 # WAVs in data/ → LittleFS partition
 pio run -t upload                   # env:guitar (default): FSR pads via the ADS1115 (or a PCF8575)
 pio run -e buttons -t upload        # env:buttons: breadboard tact-switch pads
+pio run -e with_child -t upload     # env:with_child: pads and knob from a child ESP32 on the guitar
+pio run -e child -t upload          # env:child: that DevKit, plugged in alone (its port isn't pinned)
 pio device monitor
 pio test -e native                  # firmware logic tests, on the host
 python3 -m unittest discover tools/wiring_map   # wiring map tests
@@ -93,7 +96,7 @@ The repo is public (github.com/phin/drumpad). Never commit keys or secrets.
 
 ## Wiring map
 
-`docs/wiring-map.html` is an interactive drawing of every connection, with one tab per hardware version: the ADS1115 guitar unit (`velocity`, the default tab), the PCF8575 guitar unit (`guitar`) and the breadboard with tact-switch pads (`buttons`). It is generated, so edit `tools/wiring_map/` and run `python3 tools/wiring_map/build.py`. Never hand-edit the HTML. `geometry.py` holds coordinates and wire routing, `common.py` the wiring every version shares, `guitar_link.py` what the two guitar units share (bus, cable, ¼″ output), `velocity.py`, `guitar.py` and `buttons.py` the parts unique to each, and `page.py` the page itself.
+`docs/wiring-map.html` is an interactive drawing of every connection, with one tab per hardware version: the ADS1115 guitar unit (`velocity`, the default tab), the child-ESP32 guitar unit (`child`), the PCF8575 guitar unit (`guitar`) and the breadboard with tact-switch pads (`buttons`). It is generated, so edit `tools/wiring_map/` and run `python3 tools/wiring_map/build.py`. Never hand-edit the HTML. `geometry.py` holds coordinates and wire routing, `common.py` the wiring every version shares, `guitar_link.py` what the three guitar units share (cable, pull-ups, ¼″ output; its `lines` argument lets the child mark the second data conductor spare), `velocity.py`, `child.py`, `guitar.py` and `buttons.py` the parts unique to each, and `page.py` the page itself. The child tab draws the DevKit's pins in their board order and leaves the pot off the breadboard.
 
 The tests in `tools/wiring_map/tests/` check that every lead lands in a real hole and no hole takes two leads, that every wire lands on a real header pin, that each version's pins agree with `src/pins.h`, and that the committed HTML is up to date.
 
@@ -113,7 +116,11 @@ The breadboard is drawn as Phin's is: rows 1–30 left to right; top rails from 
 | `src/main.cpp` | Audio chain, input dispatch, transport |
 | `src/press.{h,cpp}` | Debounce and short/long press decoding |
 | `src/buttons.{h,cpp}` | A `PressDecoder` on a GPIO |
-| `src/pads.h`, `pads_guitar.cpp`, `pads_buttons.cpp` | Where the pads come from; the PlatformIO env builds one of the two |
+| `src/pads.h`, `pads_guitar.cpp`, `pads_buttons.cpp`, `pads_child.cpp` | Where the pads come from; the PlatformIO env builds one of the three |
+| `src/knob.h`, `knob_local.cpp` | Where the volume knob is read: IO13, or the child (in `pads_child.cpp`) |
+| `src/pad_link.{h,cpp}` | The child ↔ pedal line format: encode, decode, checksum |
+| `src/child_pads.{h,cpp}` | The pedal's end of that link: hits, holds, the knob, the heartbeat |
+| `src/child/main.cpp` | `env:child`, the firmware for the ESP32 on the guitar |
 | `src/velocity_pads.{h,cpp}` | ADS1115 pad reader: the conversion sweep, unplug grace |
 | `src/strike.{h,cpp}` | One pad's readings → hits with a velocity |
 | `src/ads1115.{h,cpp}` | ADS1115 single-shot conversions over `I2cBus` |
@@ -133,7 +140,7 @@ The breadboard is drawn as Phin's is: rows 1–30 left to right; top rails from 
 | `src/level_meter.{h,cpp}` | Block peak → the OLED's input meter, with fall and clip hold |
 | `src/uistate.h` | `UiSnapshot`, the audio-core → UI-core payload |
 
-**Logic is kept hardware-free so it can be tested.** `press`, `looper`, `velocity_pads`, `strike`, `ads1115`, `velocity.h`, `guitar_pads`, `i2c_bitbang`, `led_pattern`, `sample_names`, `codec_input`, `guitar_mix`, `byte_fifo`, `level_meter` and `volume.h` include no Arduino headers; `env:native` compiles them and `test/` covers them. Anything touching Arduino, LittleFS or a GPIO stays in a thin wrapper (`buttons`, `loop_store`, `pads_*`, `statusled`, `samples`). Keep new logic on the pure side.
+**Logic is kept hardware-free so it can be tested.** `press`, `looper`, `velocity_pads`, `strike`, `ads1115`, `velocity.h`, `guitar_pads`, `i2c_bitbang`, `led_pattern`, `sample_names`, `codec_input`, `guitar_mix`, `byte_fifo`, `level_meter`, `pad_link`, `child_pads` and `volume.h` include no Arduino headers; `env:native` compiles them and `test/` covers them. Anything touching Arduino, LittleFS or a GPIO stays in a thin wrapper (`buttons`, `loop_store`, `pads_*`, `knob_local`, `statusled`, `samples`, `child/main`). Keep new logic on the pure side.
 
 Audio chain:
 
@@ -172,7 +179,7 @@ The handoff is a `UiSnapshot` copied under a `portMUX` spinlock. `pad_hits` is a
 
 Two rules this split imposes:
 
-- **Codec volume writes run on core 0.** The codec is on `Wire` (internal 32/33) and the OLED on `Wire1` (22/5), so they don't share a bus, but blocking I²C calls stay off the audio core. `main.cpp` hands `ui::begin()` a `VolumeSink` and the UI core calls it, gated by a 1% deadband so pot noise doesn't hammer the register. The driver turns 0..1 into an output step from 0 to 33: −45 dB to +4.5 dB in 1.5 dB steps (`codecVolumeDb()` in `volume.h`). Each live pad hit logs the pot's raw reading and that dB, since without velocity the pot alone sets how loud a hit is.
+- **Codec volume writes run on core 0.** The codec is on `Wire` (internal 32/33) and the OLED on `Wire1` (22/5), so they don't share a bus, but blocking I²C calls stay off the audio core. The UI core reads the knob through `knob::counts()` (`knob.h`), so the pot can be on IO13 or on the guitar, and `main.cpp` hands `ui::begin()` a `VolumeSink` that it calls, gated by a 1% deadband so pot noise doesn't hammer the register. The driver turns 0..1 into an output step from 0 to 33: −45 dB to +4.5 dB in 1.5 dB steps (`codecVolumeDb()` in `volume.h`). Each live pad hit logs the pot's raw reading and that dB, since without velocity the pot alone sets how loud a hit is.
 - **The UI core touches only `Wire`/`Wire1`, GPIO and ADC.** It never reaches back into `Looper`.
 
 The guitar bus is bit-banged. **With an ADS1115 a task on core 0 reads it** (`pads_guitar.cpp`, priority 2, above the UI task's 1), because a sweep of the three pads takes ~9 ms of slow bus transfers, which would eat into the audio loop's 1.45 ms blocks. The task sleeps a tick between polls and hands hits to `loop()` through a FreeRTOS queue. With a PCF8575, `loop()` polls it directly on core 1, at most every 2 ms (~0.3 ms a read).
@@ -285,6 +292,19 @@ The FSRs are read over a guitar bus of their own, bit-banged on IO23/IO18 (`i2c_
 - After five, the unit counts as unplugged and its pads are released.
 
 Because the guitar has its own bus, the OLED's frames don't delay pad reads.
+
+## Child ESP32
+
+`env:with_child` takes the pads from a second ESP32, a classic DevKit on the guitar running `env:child` (`src/child/main.cpp`). It is the same 4-wire cable: the DevKit takes 3V3 and GND from the pedal, and its GPIO27 sends to the pedal's IO23. The fourth conductor is spare. **Untested on hardware so far.**
+
+- **No pad resistors.** Each FSR runs from its pin (32, 33, 25) to GND, and the pin's RTC pull-up (~45 kΩ) is the top of the divider. `adc*_config_channel_atten()` turns pulls off, so the pull-up is enabled after it, and the reads use the IDF's `adc1_get_raw`/`adc2_get_raw`, since `analogRead()` re-claims the pin and drops the pull. 34–39 have no pull-ups. 25 and 26 are ADC2, fine with the radio off. The boot log prints each pad's resting reading: about 4095 means the pull-up is on.
+- **Velocity range is narrow.** 45 kΩ against an FSR puts most firm hits near full. A 2–10 kΩ resistor from a pad pin to 3V3 sits in parallel with the pull-up and restores the ADS1115 unit's range with no firmware change.
+- **The child decides the hits.** It sums 8 conversions per reading (0..32760, so `StrikeDetector` runs unchanged), reads each pad every ~2 ms, and sends `Short` as a hit with its velocity and `Long` as a hold. Its `LONG_PRESS_MS` must match the pedal's (600).
+- **The knob is on the guitar too.** The wiper goes to GPIO26, also pulled up, so with no pot fitted it reads full. Its reading rides on the heartbeat, every 50 ms. On the pedal, `knob::counts()` returns the latest; IO13 is unused.
+- **The line format** (`pad_link.h`) is text, so a serial monitor on either end reads it: `H2,187*68` (hit, pad 2, velocity 187), `L2*7E` (hold), `A4095*49` (alive, knob at 4095). The two hex digits are the XOR of the bytes before `*`; a garbled line is dropped and counted, and serial logs the count.
+- **The pedal only listens.** UART2 RX on IO23, no TX: IO23 and IO18 carry KEY4/KEY5, and an output there would be shorted by a key press. `ChildPads` counts the link up on the first good line and down after 500 ms without one, logging both, so the guitar can be plugged in after boot.
+- **Power.** The DevKit runs at 80 MHz with the radio off, off the pedal's 3V3. Unplug the guitar cable before plugging the DevKit into a computer, or two regulators feed one rail.
+- **Flashing.** `env:child` doesn't pin a port, so plug in only the DevKit. It keeps the pedal's partition table, so flashing the pedal by mistake leaves the samples where they are: re-flash the pedal's firmware and it's back.
 
 ## Known dead-ends to skip
 

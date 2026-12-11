@@ -47,6 +47,11 @@ def pin_head(x, y, color):
     return rect(x - 4, y - 4, 8, 8, rx=1.5, fill="#262b31", stroke=color, stroke_width=1.6)
 
 
+def dot(x, y, color):
+    """Where wires join."""
+    return f'<circle cx="{x}" cy="{y}" r="3.6" fill="{color}" stroke="#16181b"/>'
+
+
 def leg_end(x, y):
     return rect(x - 3.5, y - 3.5, 7, 7, rx=1, **METAL)
 

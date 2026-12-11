@@ -32,9 +32,9 @@ class Page(unittest.TestCase):
 
     def test_velocity_tab_opens_first(self):
         tabs = re.findall(r'class="tab" data-version="(\w+)" aria-pressed="(\w+)"', self.html)
-        self.assertEqual(tabs, [("velocity", "true"), ("guitar", "false"), ("buttons", "false")])
+        self.assertEqual(tabs, [("velocity", "true"), ("child", "false"), ("guitar", "false"), ("buttons", "false")])
         shown = re.findall(r'<section class="version" data-version="(\w+)" aria-label="[^"]*"( hidden)?>', self.html)
-        self.assertEqual(shown, [("velocity", ""), ("guitar", " hidden"), ("buttons", " hidden")])
+        self.assertEqual(shown, [("velocity", ""), ("child", " hidden"), ("guitar", " hidden"), ("buttons", " hidden")])
 
     def test_checkbox_ids_unique(self):
         ids = re.findall(r'type="checkbox" id="([^"]+)"', self.html)

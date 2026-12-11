@@ -4,8 +4,8 @@
 #include <math.h>
 
 #include "display.h"
+#include "knob.h"
 #include "level_meter.h"
-#include "pins.h"
 #include "statusled.h"
 #include "volume.h"
 
@@ -37,7 +37,7 @@ float            pot_ema = 0.0f;
 volatile int   pot_counts  = 0;     // for ui::pot()
 volatile float pot_applied = 0.0f;
 
-float readPot() { return scaleVolume(analogRead(PIN_POT)); }
+float readPot() { return scaleVolume(knob::counts()); }
 
 LevelMeter input_meter;
 
@@ -78,7 +78,7 @@ void uiTask(void*) {
   for (;;) {
     uint32_t now = millis();
 
-    int   counts = analogRead(PIN_POT);
+    int   counts = knob::counts();
     float raw    = scaleVolume(counts);
     pot_counts   = counts;
 
@@ -141,7 +141,7 @@ void uiTask(void*) {
 bool ui::begin(VolumeSink volume_sink) {
   sink = volume_sink;
 
-  analogSetPinAttenuation(PIN_POT, ADC_11db);  // full 0-3.3V swing on the wiper
+  knob::begin();
   pot_ema = readPot();
 
   statusled::begin();
